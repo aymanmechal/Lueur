@@ -80,6 +80,8 @@ begin
   if FileExists(Dir + '\Lueur.exe') then
     Exec(Dir + '\Lueur.exe', '--quit', '', SW_HIDE, ewWaitUntilTerminated, rc);
   Sleep(1500);
+  { OpenRGB tourne en admin via la tache planifiee : Stop-Process ne peut pas l'arreter, schtasks /End si }
+  Exec(ExpandConstant('{sys}\schtasks.exe'), '/End /TN "Lueur OpenRGB"', '', SW_HIDE, ewWaitUntilTerminated, rc);
   { tout ce qui tourne encore depuis le dossier de Lueur (fenetre, OpenRGB livre) }
   Exec('powershell.exe', '-NoProfile -Command "Get-Process | Where-Object { $_.Path -like ''' + Dir +
        '\*'' } | Stop-Process -Force"', '', SW_HIDE, ewWaitUntilTerminated, rc);
