@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Publication d'une version : pousser un tag vX.Y.Z (meme numero que lueur/__init__.py).
+# GitHub construit l'installeur, calcule SHA256SUMS et le SBOM, et publie dans Releases.
+# Les Lueur installes le voient (toutes les 6 h ou bouton Verifier) et se mettent a jour tout seuls.
+name: Publication
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+      - run: python -m pip install -r requirements.txt cyclonedx-bom
+      - name: Le tag correspond a la version
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path lueur\__init__.py -Pattern 'VERSION\s*=\s*["'']([^"'']+)').Matches[0].Groups[1].Value
+          if ("v$v" -ne "${{ github.ref_name }}") { Write-Host "tag ${{ github.ref_name }} != version $v"; exit 1 }
+      - name: Inno Setup
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Construction
+        shell: pwsh
+        run: ./scripts/build.ps1
+      - name: SBOM
+        run: cyclonedx-py environment --of JSON -o dist/lueur-sbom.cdx.json
+      - name: Publication dans Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          $notes = "docs/changelog/$v.md"
+          if (-not (Test-Path $notes)) { Write-Host "manque $notes"; exit 1 }
+          gh release create "v$v" --title "Lueur $v" --notes-file $notes --latest "dist/Lueur-Setup-$v.exe" dist/SHA256SUMS.txt dist/lueur-sbom.cdx.json

@@ -1,0 +1,19 @@
+{
+  "label": "Alerte",
+  "description": "Clignote 6 fois (faible / fort) puis revient à l'écran.",
+  "vars": {
+    "color": "ff0000"
+  },
+  "priority": 5,
+  "base": "black",
+  "steps": [
+    {
+      "ms": 1440,
+      "type": "strobe",
+      "color": "$color",
+      "period": 120,
+      "min": 0.15
+    }
+  ],
+  "name": "alerte"
+}

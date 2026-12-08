@@ -1,0 +1,19 @@
+{
+  "label": "Vague",
+  "description": "Une vague monte des deux côtés jusqu'en haut, 3 fois.",
+  "vars": {
+    "color": "00e5ff"
+  },
+  "loop": 3,
+  "steps": [
+    {
+      "ms": 800,
+      "type": "wave",
+      "color": "$color",
+      "axis": "up",
+      "width": 0.3,
+      "speed": 1.25
+    }
+  ],
+  "name": "vague"
+}

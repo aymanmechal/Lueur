@@ -1,0 +1,13 @@
+{
+  "label": "Feu",
+  "description": "Flammes en continu jusqu'à l'arrêt.",
+  "fade_in": 400,
+  "fade_out": 600,
+  "steps": [
+    {
+      "ms": 0,
+      "type": "fire"
+    }
+  ],
+  "name": "feu"
+}

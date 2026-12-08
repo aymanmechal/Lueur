@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+<title>Lueur</title>
+<link rel="icon" href="/lueur.png">
+<style>
+@font-face{font-family:'Bricolage Grotesque';src:url(/fonts/BricolageGrotesque-latin.woff2) format('woff2');font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Bricolage Grotesque';src:url(/fonts/BricolageGrotesque-latin-ext.woff2) format('woff2');font-weight:200 800;font-display:swap;unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Instrument Sans';src:url(/fonts/InstrumentSans-latin.woff2) format('woff2');font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Instrument Sans';src:url(/fonts/InstrumentSans-latin-ext.woff2) format('woff2');font-weight:400 700;font-display:swap;unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{
+  --bg:#FBE2D3;--surface:#FFF6EF;--sunk:#F6D3C0;--line:#F0CDB9;--ink:#2B1B14;--muted:#6E5246;
+  --accent:#FF6B45;--accent-ink:#A4381A;--on-accent:#2A1004;--accent-soft:#FFD2BF;
+  --mint:#1A6B4F;--mint-fill:#5FD3A6;--danger:#B4234F;--warn:#8A5A00;--shadow-rgb:120 50 20;
+  --font-display:'Bricolage Grotesque',ui-sans-serif,sans-serif;--font-text:'Instrument Sans',ui-sans-serif,sans-serif;
+  --text-xs:12px;--text-sm:13px;--text-md:15px;--text-lg:17px;--title-sm:20px;--title-md:26px;--title-lg:34px;
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;--s-7:48px;--s-8:72px;
+  --r-xs:6px;--r-ctl:10px;--r-card:12px;--r-win:18px;--r-pill:999px;
+  --shadow-1:0 1px 2px rgb(var(--shadow-rgb) / .08);
+  --shadow-2:0 2px 4px rgb(var(--shadow-rgb) / .06),0 8px 20px -8px rgb(var(--shadow-rgb) / .22);
+  --shadow-3:0 2px 6px rgb(var(--shadow-rgb) / .08),0 22px 52px -18px rgb(var(--shadow-rgb) / .32);
+  --ease-spring:cubic-bezier(.34,1.45,.64,1);--ease-out:cubic-bezier(.16,1,.3,1);--dur-fast:140ms;--dur-mid:220ms;--dur-slow:380ms;
+}
+[data-theme="dark"]{--bg:#1C1512;--surface:#261D18;--sunk:#17110E;--line:#3A2C25;--ink:#F4E9DE;--muted:#B5A193;
+  --accent:#FF7650;--accent-ink:#FF9A7A;--on-accent:#2A1004;--accent-soft:#4A2519;--mint:#5FD3A6;--mint-fill:#5FD3A6;--danger:#FF7D9C;--warn:#F2B544;--shadow-rgb:0 0 0}
+::selection{background:var(--accent-soft);color:var(--ink)}
+html{caret-color:var(--accent);accent-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:1ms!important;animation-duration:1ms!important}}
+
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+html{background:var(--bg);color:var(--ink);font:400 var(--text-md)/1.55 var(--font-text);-webkit-font-smoothing:antialiased;transition:background var(--dur-mid) var(--ease-out),color var(--dur-mid) var(--ease-out)}
+h1,h2,h3,h4{font-family:var(--font-display);font-weight:700;letter-spacing:-.025em;line-height:1.1;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}.muted{color:var(--muted)}
+.ic{display:inline-flex;width:18px;height:18px;flex:none}.ic svg{width:100%;height:100%}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:10px;border:3px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+code,textarea.code{font-family:ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:13px}
+code{background:var(--sunk);padding:1px 6px;border-radius:var(--r-xs)}
+
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);height:100vh}
+.side{background:var(--sunk);padding:var(--s-4) var(--s-2);display:flex;flex-direction:column;gap:2px;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px var(--s-5);font-family:var(--font-display);font-weight:700;font-size:20px;letter-spacing:-.02em}
+.brand img{width:30px;height:30px}
+.nav{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-ctl);color:var(--muted);font-weight:500;font-size:14px;transition:background var(--dur-fast),color var(--dur-fast),transform var(--dur-fast) var(--ease-spring)}
+.nav:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.nav:active{transform:scale(.97)}
+.nav:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nav[aria-current]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-1)}
+.nav[aria-current] .ic{color:var(--accent-ink)}
+.grow{flex:1}
+.state{padding:10px;font-size:var(--text-sm);color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.status{display:inline-flex;align-items:center;gap:8px;font-weight:500;color:var(--ink)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mint-fill);box-shadow:0 0 0 3px color-mix(in srgb,var(--mint-fill) 25%,transparent);flex:none}
+.dot.off{background:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 25%,transparent)}
+
+.main{min-width:0;overflow:auto;padding:var(--s-6) var(--s-6) var(--s-7)}
+.view{min-width:0;max-width:760px;margin:0 auto}
+.view[hidden]{display:none}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s-3);margin-bottom:var(--s-5)}
+.head h2{font-size:var(--title-lg)}
+.head p{color:var(--muted);font-size:var(--text-sm);margin-top:6px;max-width:52ch}
+h3{font-size:var(--title-sm);margin:var(--s-7) 0 var(--s-3)}
+.help{font-size:var(--text-sm);color:var(--muted)}
+.help.err{color:var(--danger);margin-top:6px}
+
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:var(--r-ctl);font-weight:600;font-size:14px;line-height:1.2;white-space:nowrap;transition:transform var(--dur-fast) var(--ease-spring),background var(--dur-fast),box-shadow var(--dur-fast),opacity var(--dur-fast)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:var(--accent);color:var(--on-accent);box-shadow:inset 0 1px 0 rgb(255 255 255/.28),0 2px 6px -2px rgb(var(--shadow-rgb)/.4)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink))}
+.btn.soft{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.btn.soft:hover{background:color-mix(in srgb,var(--ink) 11%,transparent)}
+.btn.quiet{color:var(--ink)}.btn.quiet:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.btn.danger{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger)}
+.btn.sm{padding:7px 12px;font-size:13px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn.loading{pointer-events:none;opacity:.7}
+
+/* apercu */
+.stage{background:var(--surface);border-radius:var(--r-win);padding:var(--s-6) var(--s-6) var(--s-4);display:flex;flex-direction:column;align-items:center;gap:var(--s-3)}
+.screen{position:relative;width:min(100%,520px);aspect-ratio:16/9}
+.screen .glass{position:absolute;inset:14px;border-radius:var(--r-card);background:var(--sunk);display:grid;place-items:center;color:var(--muted);font-size:var(--text-sm);text-align:center;padding:var(--s-4)}
+.led{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:#000;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent);transition:background 90ms linear}
+.glow{position:absolute;inset:0;border-radius:var(--r-win);filter:blur(22px);opacity:.55;pointer-events:none}
+.stage .cap{font-size:var(--text-sm);color:var(--muted);display:flex;gap:var(--s-3);align-items:center;flex-wrap:wrap;justify-content:center}
+
+.seg{display:inline-flex;background:var(--sunk);border-radius:var(--r-ctl);padding:3px;gap:2px}
+.seg button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:7px;font-size:14px;font-weight:500;color:var(--muted);transition:background var(--dur-fast),color var(--dur-fast),transform var(--dur-fast) var(--ease-spring)}
+.seg button:hover{color:var(--ink)}
+.seg button:active{transform:scale(.96)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-1)}
+.seg button[aria-pressed=true] .ic{color:var(--accent-ink)}
+
+.list{background:var(--surface);border-radius:var(--r-card);padding:0 var(--s-4)}
+.rowi{display:flex;align-items:center;gap:var(--s-3);padding:14px 2px;border-bottom:1px solid var(--line)}
+.rowi:last-child{border-bottom:0}
+.rowi .t{flex:1;min-width:0}
+.rowi .t b{display:block;font-weight:600;font-size:15px}
+.rowi .t>span{display:block;font-size:var(--text-sm);color:var(--muted)}
+.rowi .meta{font-size:var(--text-sm);color:var(--muted);white-space:nowrap}
+.pick{cursor:pointer;transition:background var(--dur-fast)}
+.pick:hover .t b{color:var(--accent-ink)}
+.radio{width:20px;height:20px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--muted) 65%,transparent);display:grid;place-items:center;flex:none;transition:border-color var(--dur-fast),transform var(--dur-fast) var(--ease-spring)}
+.radio::after{content:'';width:10px;height:10px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform var(--dur-mid) var(--ease-spring)}
+.pick[aria-checked=true] .radio{border-color:var(--accent)}
+.pick[aria-checked=true] .radio::after{transform:scale(1)}
+.pick:active .radio{transform:scale(.85)}
+.pick:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r-ctl)}
+.bigic{width:36px;height:36px;border-radius:var(--r-ctl);background:var(--sunk);display:grid;place-items:center;flex:none;color:var(--muted)}
+.pick[aria-checked=true] .bigic{background:var(--accent-soft);color:var(--accent-ink)}
+.tag{font-size:var(--text-xs);font-weight:600;padding:2px 10px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);white-space:nowrap}
+.tag.mint{background:color-mix(in srgb,var(--mint-fill) 22%,transparent);color:var(--mint)}
+
+.tog{all:unset;cursor:pointer;flex:none;width:38px;height:22px;border-radius:22px;background:color-mix(in srgb,var(--muted) 35%,transparent);position:relative;transition:background var(--dur-mid)}
+.tog:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tog::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#FFF6EF;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform var(--dur-mid) var(--ease-spring)}
+.tog[aria-checked=true]{background:var(--accent)}
+.tog[aria-checked=true]::after{transform:translateX(16px)}
+
+.slider{display:grid;grid-template-columns:150px minmax(0,1fr) 56px;align-items:center;gap:var(--s-3);padding:10px 2px;border-bottom:1px solid var(--line)}
+.slider:last-child{border-bottom:0}
+.slider label{font-size:14px;font-weight:500}
+.slider label small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.slider output{font-size:var(--text-sm);color:var(--muted);text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(var(--accent),var(--accent)) 0/var(--p,50%) 100% no-repeat,var(--sunk)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);box-shadow:var(--shadow-1);transition:transform var(--dur-fast) var(--ease-spring)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
+input[type=range]:focus-visible{outline:none}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--accent-soft)}
+
+details.more{margin-top:var(--s-4)}
+details.more summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;padding:8px 10px;border-radius:var(--r-ctl);margin-left:-10px}
+details.more summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+details.more summary .ic{transition:transform var(--dur-mid) var(--ease-spring)}
+details.more[open] summary .ic{transform:rotate(90deg)}
+details.more .list{margin-top:var(--s-2)}
+
+.swatches{display:flex;flex-wrap:wrap;gap:var(--s-2);align-items:center}
+.sw{all:unset;cursor:pointer;width:36px;height:36px;border-radius:var(--r-ctl);border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);transition:transform var(--dur-fast) var(--ease-spring)}
+.sw:active{transform:scale(.92)}
+.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sw[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+input[type=color]{all:unset;cursor:pointer;width:36px;height:36px;border-radius:var(--r-ctl);overflow:hidden;border:1px solid var(--line)}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:0;border-radius:var(--r-ctl)}
+.field{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-ctl);padding:9px 12px;transition:border-color var(--dur-fast),box-shadow var(--dur-fast);min-width:0}
+.field:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.field.err{border-color:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 18%,transparent)}
+textarea.field{width:100%;min-height:220px;resize:vertical;line-height:1.5}
+.line{display:flex;gap:var(--s-2);flex-wrap:wrap;align-items:center}
+.panel{background:var(--surface);border-radius:var(--r-card);padding:var(--s-5);display:flex;flex-direction:column;gap:var(--s-3)}
+select.field{padding-right:28px}
+
+.empty{text-align:center;padding:var(--s-6) var(--s-4)}
+.empty .ic{width:44px;height:44px;color:var(--accent)}
+.empty h4{font-size:18px;margin:var(--s-3) 0 4px}.empty p{color:var(--muted);font-size:14px}
+
+.doc p{max-width:65ch;margin-bottom:var(--s-3)}
+.doc ol{padding-left:20px;display:flex;flex-direction:column;gap:6px;margin-bottom:var(--s-3)}
+
+.toast{position:fixed;right:var(--s-6);bottom:var(--s-6);z-index:20;display:flex;align-items:center;gap:var(--s-3);padding:10px 16px;border-radius:var(--r-card);background:color-mix(in srgb,var(--surface) 74%,transparent);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--shadow-3);font-size:14px;transition:transform var(--dur-slow) var(--ease-spring),opacity var(--dur-mid) var(--ease-out)}
+[data-theme=dark] .toast{box-shadow:0 0 0 1px var(--line),0 16px 36px -10px rgb(0 0 0/.75)}
+.toast.off{transform:translateY(16px);opacity:0;pointer-events:none}
+.toast .ic{color:var(--mint)}.toast.bad .ic{color:var(--danger)}
+
+@media (max-width:720px){.stage{padding:var(--s-4)}.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .side{flex-direction:row;align-items:center;overflow-x:auto;padding:var(--s-2)}.brand{padding:4px 8px}.brand span,.state,.grow{display:none}
+  .nav .lbl{display:none}.main{padding:var(--s-5) var(--s-4)}.slider{grid-template-columns:minmax(0,1fr) 48px}.slider input{grid-column:1/-1;grid-row:2}
+  .head{flex-direction:column;align-items:flex-start}.rowi .meta{display:none}}
+
+/* ---------- appareils ---------- */
+.plan{background:var(--surface);border-radius:var(--r-win);padding:var(--s-3);position:relative}
+.plan svg{display:block;width:100%;height:420px;touch-action:none;user-select:none}
+.plan .hint{position:absolute;left:var(--s-5);bottom:var(--s-4);font-size:var(--text-sm);color:var(--muted);pointer-events:none}
+.plan .zoom{position:absolute;right:var(--s-4);bottom:var(--s-3);display:flex;gap:4px}
+.plan svg *{vector-effect:non-scaling-stroke}
+.scr{fill:var(--sunk);stroke:var(--line);stroke-width:2}
+.scr.prim{stroke:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.scrl{fill:var(--muted);font-family:var(--font-text);font-weight:500}
+.spot{fill:color-mix(in srgb,var(--surface) 80%,transparent);stroke:color-mix(in srgb,var(--ink) 25%,transparent);stroke-width:1.5;stroke-dasharray:5 4;cursor:grab}
+.spot:hover{stroke:var(--accent)}
+.spot.sel{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:none}
+.spot.drag{cursor:grabbing}
+.handle{fill:var(--accent);cursor:nwse-resize}
+.dlab{fill:var(--ink);font-family:var(--font-text);font-weight:600;pointer-events:none}
+.ledd{stroke:color-mix(in srgb,var(--ink) 18%,transparent);stroke-width:1}
+.frame-hit{fill:none;stroke:transparent;stroke-width:26;cursor:pointer}
+.frame-hit.sel{stroke:color-mix(in srgb,var(--accent) 30%,transparent)}
+.devs .rowi{cursor:pointer}
+.devs .rowi[aria-selected=true] .t b{color:var(--accent-ink)}
+.devs .rowi:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r-ctl)}
+.dot2{width:10px;height:10px;border-radius:50%;flex:none;border:1px solid color-mix(in srgb,var(--ink) 15%,transparent)}
+.grid2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s-2)}
+.grid2 label{font-size:var(--text-sm);font-weight:500;display:flex;flex-direction:column;gap:4px}
+.grid2 .field{width:100%}
+.kv{display:grid;grid-template-columns:170px minmax(0,1fr);gap:var(--s-3);align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:0}
+.kv>span{font-size:14px;font-weight:500}
+.kv small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.seg.sm button{padding:6px 10px;font-size:13px}
+.banner{display:flex;align-items:center;gap:var(--s-3);background:var(--accent-soft);color:var(--ink);border-radius:var(--r-card);padding:10px 12px 10px 16px;margin-bottom:var(--s-5);font-size:14px}
+.banner .t{flex:1}
+.prog{height:6px;border-radius:6px;background:var(--sunk);overflow:hidden;width:140px}
+.prog span{display:block;height:100%;background:var(--accent);transition:width var(--dur-mid) var(--ease-out)}
+@media (max-width:720px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.kv{grid-template-columns:minmax(0,1fr)}.plan svg{height:300px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="Navigation">
+    <div class="brand"><img src="/logo.svg" alt=""><span>Lueur</span></div>
+    <button class="nav" data-v="ambiance" aria-current="page"><i class="ic" data-i="monitor"></i><span class="lbl">Ambiance</span></button>
+    <button class="nav" data-v="appareils"><i class="ic" data-i="squares-four"></i><span class="lbl">Appareils</span></button>
+    <button class="nav" data-v="effets"><i class="ic" data-i="magic-wand"></i><span class="lbl">Effets</span></button>
+    <button class="nav" data-v="notifs"><i class="ic" data-i="bell"></i><span class="lbl">Notifications</span></button>
+    <button class="nav" data-v="ia"><i class="ic" data-i="code"></i><span class="lbl">Pour ton IA</span></button>
+    <span class="grow"></span>
+    <div class="state">
+      <span class="status" id="conn"><span class="dot"></span>Connexion…</span>
+      <span class="num" id="cpu">Processeur : –</span>
+    </div>
+    <button class="nav" data-v="reglages"><i class="ic" data-i="gear-six"></i><span class="lbl">Réglages</span></button>
+    <button class="nav" id="theme" aria-label="Changer de thème"><i class="ic" data-i="moon"></i><span class="lbl">Sombre</span></button>
+  </aside>
+
+  <main class="main">
+    <div class="view" id="upd-wrap" hidden><div class="banner" id="upd"></div></div>
+
+    <!-- AMBIANCE -->
+    <section class="view" id="v-ambiance">
+      <div class="head">
+        <div><h2>Ambiance</h2><p>Ce que font tes LED quand rien d'autre ne les pilote.</p></div>
+        <button class="btn soft" id="power"><i class="ic" data-i="power"></i><span>Éteindre</span></button>
+      </div>
+      <div class="stage">
+        <div class="screen" id="screen"><div class="glow" id="glow"></div><div class="glass" id="glass">Aperçu en direct</div></div>
+        <div class="cap"><span id="capt">Aperçu en direct</span><span class="tag mint" id="autotag" hidden></span></div>
+      </div>
+      <h3>Source</h3>
+      <div class="seg" role="group" aria-label="Source des couleurs">
+        <button data-m="ambilight" aria-pressed="false"><i class="ic" data-i="monitor"></i>Écran</button>
+        <button data-m="static" aria-pressed="false"><i class="ic" data-i="palette"></i>Couleur fixe</button>
+        <button data-m="off" aria-pressed="false"><i class="ic" data-i="power"></i>Éteint</button>
+      </div>
+      <div id="amb-block">
+        <h3>Profil</h3>
+        <div class="list" role="radiogroup" aria-label="Profil" id="profiles"></div>
+        <div class="list" style="margin-top:var(--s-3)">
+          <div class="rowi"><div class="t"><b>Passer en Ciné tout seul</b><span>Dès qu'une vidéo est en plein écran sur l'écran principal. Revient au profil choisi après.</span></div>
+          <button class="tog" role="switch" id="auto" aria-label="Passer en Ciné tout seul"></button></div>
+        </div>
+        <details class="more" id="fine">
+          <summary><i class="ic" data-i="caret-right"></i><span id="finet">Régler le profil</span></summary>
+          <div class="list" id="sliders"></div>
+          <div class="line" style="margin-top:var(--s-3)"><button class="btn quiet sm" id="reset"><i class="ic" data-i="arrows-clockwise"></i>Remettre les réglages d'origine</button></div>
+        </details>
+      </div>
+      <div id="static-block" hidden>
+        <h3>Couleur</h3>
+        <div class="panel">
+          <div class="swatches" id="swatches"></div>
+          <div class="line"><input type="color" id="cpick" aria-label="Choisir une couleur"><input class="field num" id="chex" maxlength="7" style="width:110px" aria-label="Code couleur"><button class="btn soft sm" id="capply">Appliquer</button></div>
+          <p class="help err" id="cerr" hidden>Ce code n'est pas une couleur. Écris-le comme #FF6B45.</p>
+        </div>
+      </div>
+      <h3>Luminosité</h3>
+      <div class="list"><div class="slider"><label for="bright">Luminosité</label><input type="range" id="bright" min="0" max="100" step="1"><output class="num" id="bright-o"></output></div></div>
+    </section>
+
+    <!-- APPAREILS -->
+    <section class="view" id="v-appareils" hidden>
+      <div class="head">
+        <div><h2>Appareils</h2><p>Pose chaque appareil là où il est vraiment. Il prendra la couleur du bord d'écran le plus proche.</p></div>
+        <div class="line"><button class="btn quiet" id="zfit"><i class="ic" data-i="frame-corners"></i>Recentrer</button><button class="btn soft" id="rescan"><i class="ic" data-i="magnifying-glass"></i>Rechercher</button></div>
+      </div>
+      <div class="plan">
+        <svg id="plan" aria-label="Plan de ton bureau, vu de face"></svg>
+        <p class="hint" id="planhint">Glisse un appareil pour le déplacer, le coin corail change sa taille. Molette : zoom.</p>
+      </div>
+      <h3>Tes appareils</h3>
+      <div class="list devs" id="devlist" role="listbox" aria-label="Appareils"></div>
+      <div id="devpanel"></div>
+    </section>
+
+    <!-- EFFETS -->
+    <section class="view" id="v-effets" hidden>
+      <div class="head">
+        <div><h2>Effets</h2><p>Des animations jouées par-dessus l'ambiance. Ton autre projet peut en ajouter.</p></div>
+        <button class="btn soft" id="stopall"><i class="ic" data-i="stop"></i>Tout arrêter</button>
+      </div>
+      <div class="list" id="fxlist"></div>
+      <h3>Tester un effet</h3>
+      <div class="panel">
+        <p class="help">Colle un effet en JSON. « Lancer » le joue tout de suite, « Enregistrer l'effet » l'ajoute à la liste.</p>
+        <textarea class="field code" id="fxjson" spellcheck="false" aria-label="Effet en JSON"></textarea>
+        <p class="help err" id="fxerr" hidden></p>
+        <div class="line">
+          <button class="btn primary" id="fxplay"><i class="ic" data-i="play-bold"></i>Lancer</button>
+          <input class="field" id="fxname" placeholder="Nom de l'effet" aria-label="Nom de l'effet" style="flex:1;min-width:160px">
+          <button class="btn soft" id="fxsave">Enregistrer l'effet</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- NOTIFS -->
+    <section class="view" id="v-notifs" hidden>
+      <div class="head"><div><h2>Notifications</h2><p>Les LED respirent dans la couleur de l'appli quand elle t'envoie une notification Windows.</p></div></div>
+      <div class="list">
+        <div class="rowi"><div class="t"><b>Réagir aux notifications</b><span>Les notifications que tu as coupées dans Windows ne font rien.</span></div>
+        <button class="tog" role="switch" id="nen" aria-label="Réagir aux notifications"></button></div>
+      </div>
+      <h3>Applis</h3>
+      <div class="list" id="nlist"></div>
+      <div class="line" style="margin-top:var(--s-3)"><select class="field" id="nadd" aria-label="Ajouter une appli"><option value="">Ajouter une appli qui t'a déjà notifié…</option></select><button class="btn soft sm" id="naddb"><i class="ic" data-i="plus"></i>Ajouter</button></div>
+    </section>
+
+    <!-- IA -->
+    <section class="view doc" id="v-ia" hidden>
+      <div class="head"><div><h2>Pour ton IA</h2><p>Tout ce qu'il faut pour qu'un autre projet pilote les LED.</p></div>
+        <button class="btn primary" id="copydoc"><i class="ic" data-i="copy"></i>Copier le guide</button></div>
+      <div class="panel">
+        <p>Donne le guide à l'IA de ton autre projet (mod de jeu, script, appli). Il explique tout, avec des exemples en Java et en Python.</p>
+        <ol>
+          <li><b>Effets JSON.</b> L'IA écrit un fichier dans le dossier des effets, puis le lance avec <code>/play?name=…</code>.</li>
+          <li><b>Effet à la volée.</b> Elle envoie le JSON directement à <code>POST /play</code>.</li>
+          <li><b>Un appareil précis.</b> Chaque effet peut viser <code>"device": "souris"</code>, <code>"clavier"</code>, <code>"manette"</code>, une bande…</li>
+          <li><b>Contrôle LED par LED.</b> <code>POST /frame</code>, ou de l'UDP sur le port 6744 pour 60 images par seconde.</li>
+        </ol>
+        <p class="help">Adresse : <code>http://127.0.0.1:6743</code> · Guide complet : <code>/doc</code></p>
+        <div class="line"><button class="btn soft sm" id="openfx"><i class="ic" data-i="folder-open"></i>Ouvrir le dossier des effets</button></div>
+      </div>
+    </section>
+
+    <!-- REGLAGES -->
+    <section class="view" id="v-reglages" hidden>
+      <div class="head"><div><h2>Réglages</h2><p>Démarrage, mises à jour et composants du PC.</p></div></div>
+      <div class="list">
+        <div class="rowi"><div class="t"><b>Lancer Lueur avec Windows</b><span>Tes LED suivent l'écran dès que tu allumes le PC.</span></div>
+          <button class="tog" role="switch" id="autostart" aria-label="Lancer Lueur avec Windows"></button></div>
+        <div class="rowi"><div class="t"><b>Chercher les mises à jour</b><span>Une fois au démarrage, puis toutes les 6 heures. Rien ne s'installe sans ton accord.</span></div>
+          <button class="tog" role="switch" id="autoupd" aria-label="Chercher les mises à jour"></button></div>
+      </div>
+      <h3>Version</h3>
+      <div class="panel">
+        <div class="line"><span id="vers" class="num"></span><span class="grow"></span><button class="btn soft sm" id="updcheck"><i class="ic" data-i="arrows-clockwise"></i>Chercher maintenant</button></div>
+        <p class="help" id="updmsg"></p>
+      </div>
+      <h3>Composants du PC</h3>
+      <div class="panel">
+        <p>Pour piloter la carte mère, la RAM et la carte graphique, OpenRGB a besoin du pilote PawnIO et des droits administrateur. Windows te demandera une fois l'autorisation.</p>
+        <p class="help">Les bandes, souris, claviers et manettes en USB n'en ont pas besoin.</p>
+        <div class="line"><button class="btn soft" id="pcc"><i class="ic" data-i="shield-check"></i>Activer les composants du PC</button></div>
+      </div>
+      <h3>À propos</h3>
+      <div class="panel">
+        <p>Lueur est un logiciel libre (licence GPL-3.0), fait par Ayman. Il s'appuie sur <a href="https://openrgb.org" target="_blank" rel="noopener">OpenRGB</a> (GPL-2.0) pour parler à tes appareils.</p>
+        <div class="line"><a class="btn soft sm" href="https://github.com/aymanmechal/Lueur" target="_blank" rel="noopener">Code source</a><button class="btn quiet sm" id="opendata"><i class="ic" data-i="folder-open"></i>Dossier des réglages</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast off" id="toast" role="status"><i class="ic" data-i="check-circle"></i><span id="tmsg"></span></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], root = document.documentElement;
+const NS = 'http://www.w3.org/2000/svg';
+let ICONS = {}, S = null, LAY = null, SEL = null, view = 'ambiance', PREV = '';
+const PROF = [
+  { id: 'leger', ic: 'leaf', name: 'Léger', txt: 'Pour jouer et partager ton écran sur Discord. Le plus discret.' },
+  { id: 'equilibre', ic: 'gauge', name: 'Équilibré', txt: 'Pour tous les jours : fluide et peu gourmand.' },
+  { id: 'cine', ic: 'film-slate', name: 'Ciné', txt: 'Films, séries, animés : couleurs à fond et réaction instantanée.' },
+];
+const SL = [
+  { k: 'saturation', l: 'Couleurs', h: 'Plus haut, plus vif', min: 1, max: 3, st: .05, f: (v) => v.toFixed(2) },
+  { k: 'smoothing', l: 'Douceur', h: 'Plus haut, plus lent', min: .05, max: .9, st: .01, f: (v) => Math.round(v * 100) + ' %' },
+  { k: 'depth', l: 'Zone captée', h: 'Bord de l\'écran lu', min: .04, max: .3, st: .01, f: (v) => Math.round(v * 100) + ' %' },
+  { k: 'gamma', l: 'Contraste', h: 'Plus haut, plus de noirs', min: 1, max: 3, st: .05, f: (v) => v.toFixed(2) },
+  { k: 'fps', l: 'Images/seconde', h: 'Plus haut, plus fluide', min: 10, max: 60, st: 1, f: (v) => v },
+];
+const COLORS = ['ff6b45', 'ff0000', 'ff6a00', 'ffb000', 'ffd000', '00ff40', '00e5ff', '0050ff', '9b30ff', 'ff2a8a', 'ffffff'];
+const TYPE_IC = { mouse: 'mouse', keyboard: 'keyboard', keypad: 'keyboard', gamepad: 'game-controller', motherboard: 'cpu', dram: 'memory', gpu: 'graphics-card', cooler: 'fan', headset: 'headphones', headset_stand: 'headphones', ledstrip: 'lightbulb', light: 'lightbulb', case: 'desktop-tower', speaker: 'speaker-high', microphone: 'microphone', mousemat: 'squares-four' };
+const TYPE_FR = { mouse: 'Souris', keyboard: 'Clavier', keypad: 'Pavé', gamepad: 'Manette', motherboard: 'Carte mère', dram: 'RAM', gpu: 'Carte graphique', cooler: 'Ventilateur', headset: 'Casque', headset_stand: 'Support de casque', ledstrip: 'Bande LED', light: 'Lumière', case: 'Boîtier', speaker: 'Enceinte', microphone: 'Micro', mousemat: 'Tapis de souris', storage: 'Stockage', accessory: 'Accessoire', virtual: 'Virtuel', unknown: 'Appareil' };
+const ROLES = [['sync', 'Ambiance'], ['color', 'Sa couleur'], ['effects', 'Effets seulement'], ['off', 'Ne pas toucher']];
+const ROLE_TXT = { sync: 'Suit l\'ambiance', color: 'Couleur à lui', effects: 'Seulement les effets', off: 'Lueur n\'y touche pas' };
+const SIZE = { mouse: [220, 400], keyboard: [1300, 450], keypad: [500, 450], gamepad: [560, 380], case: [700, 1500], headset: [600, 600], mousemat: [1600, 700], speaker: [400, 700], ledstrip: [1200, 120] };
+const ORDER = { cw: { BL: ['left', 'top', 'right', 'bottom'], TL: ['top', 'right', 'bottom', 'left'], TR: ['right', 'bottom', 'left', 'top'], BR: ['bottom', 'left', 'top', 'right'] },
+  ccw: { BL: ['bottom', 'right', 'top', 'left'], BR: ['right', 'top', 'left', 'bottom'], TR: ['top', 'left', 'bottom', 'right'], TL: ['left', 'bottom', 'right', 'top'] } };
+const SIDE_FR = { left: 'Gauche', top: 'Haut', right: 'Droite', bottom: 'Bas' };
+const CORNER_FR = { BL: 'En bas à gauche', TL: 'En haut à gauche', TR: 'En haut à droite', BR: 'En bas à droite' };
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icon = (n) => ICONS['regular/' + n] || '';
+function paintIcons(r = document) { $$('[data-i]', r).forEach((e) => { if (e.dataset.done !== e.dataset.i) { const n = e.dataset.i; e.innerHTML = n.endsWith('-bold') ? (ICONS['bold/' + n.slice(0, -5)] || '') : icon(n); e.dataset.done = n; } }); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Lueur ne répond pas.');
+  return j;
+}
+let hideT;
+function toast(msg, bad) { $('#tmsg').textContent = msg; $('#toast').classList.toggle('bad', !!bad); $('#toast .ic').innerHTML = icon(bad ? 'warning' : 'check-circle'); $('#toast').classList.remove('off'); clearTimeout(hideT); hideT = setTimeout(() => $('#toast').classList.add('off'), 4000); }
+async function act(path, body, msg) { try { const s = await api(path, body); if (s && s.mode) { S = s; render(); } if (msg) toast(msg); return s; } catch (e) { toast(e.message, true); } }
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const devLabel = (d) => d.alias || d.name;
+
+/* ---------- navigation ---------- */
+function go(v) { const b = $(`.nav[data-v="${v}"]`); if (b) b.click(); }
+$$('.nav[data-v]').forEach((b) => (b.onclick = () => {
+  view = b.dataset.v; history.replaceState(null, '', '#' + view);
+  $$('.nav[data-v]').forEach((x) => x.toggleAttribute('aria-current', x === b));
+  $$('section.view').forEach((v) => (v.hidden = v.id !== 'v-' + view));
+  if (view === 'effets') loadFx(); if (view === 'appareils') loadLayout(); if (view === 'notifs') loadSeen();
+  $('.main').scrollTop = 0;
+}));
+
+/* ---------- theme ---------- */
+function setTheme(t, save) { root.dataset.theme = t; const d = t === 'dark'; $('#theme').innerHTML = `<i class="ic" data-i="${d ? 'sun' : 'moon'}"></i><span class="lbl">${d ? 'Clair' : 'Sombre'}</span>`; paintIcons($('#theme')); if (save) localStorage.theme = t; }
+$('#theme').onclick = () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark', true);
+const mq = matchMedia('(prefers-color-scheme: dark)');
+mq.onchange = () => { if (!localStorage.theme) setTheme(mq.matches ? 'dark' : 'light'); };
+
+/* ---------- apercu (ambiance) ---------- */
+let stageN = 0;
+function buildStage(n) {
+  const sc = $('#screen'); $$('.led', sc).forEach((e) => e.remove()); stageN = n; if (!n) return;
+  const side = Math.max(1, Math.round(n * 9 / 34)), top = Math.max(1, n - 2 * side);
+  for (let i = 0; i < n; i++) { const d = document.createElement('span'); d.className = 'led'; let x, y;
+    if (i < side) { x = 0; y = 1 - (i + .5) / side; } else if (i < side + top) { x = (i - side + .5) / top; y = 0; } else { x = 1; y = (i - side - top + .5) / (n - side - top); }
+    d.style.left = `calc(${x * 100}% + ${x === 0 ? 4 : x === 1 ? -4 : 0}px)`; d.style.top = `calc(${y * 100}% + ${y === 0 ? 4 : 0}px)`; sc.appendChild(d); }
+}
+async function preview() {
+  if (document.hidden || !['ambiance', 'appareils'].includes(view)) return;
+  let p; try { p = await api('/preview'); } catch (e) { return; }
+  if (p.colors === PREV) return; PREV = p.colors;
+  if (view === 'ambiance') {
+    const o = p.outer || ''; const n = o.length / 6;
+    if (n !== stageN) buildStage(n);
+    const leds = $$('.led'); leds.forEach((d, i) => (d.style.background = '#' + o.substr(i * 6, 6)));
+    if (n) { const at = (f) => '#' + o.substr(Math.min(n - 1, Math.floor(n * f)) * 6, 6); $('#glow').style.background = `linear-gradient(90deg,${at(.12)},${at(.5)},${at(.88)})`; }
+  } else {
+    $$('#plan [data-g]').forEach((c) => c.setAttribute('fill', '#' + p.colors.substr(+c.dataset.g * 6, 6)));
+    $$('#devlist [data-avg]').forEach((e) => { const d = LAY && LAY.devices.find((x) => x.key === e.dataset.avg); if (!d || !d.n) return;
+      let r = 0, g = 0, b = 0; for (let i = 0; i < d.n; i++) { const h = p.colors.substr((d.offset + i) * 6, 6); r += parseInt(h.substr(0, 2), 16); g += parseInt(h.substr(2, 2), 16); b += parseInt(h.substr(4, 2), 16); }
+      e.style.background = `rgb(${r / d.n | 0},${g / d.n | 0},${b / d.n | 0})`; });
+  }
+}
+
+/* ---------- rendu general ---------- */
+function render() {
+  if (!S) return;
+  $('#conn').innerHTML = S.connected ? `<span class="dot"></span>${S.devices} appareil${S.devices > 1 ? 's' : ''} · ${S.leds} LED` : `<span class="dot off"></span>${esc(S.openrgb || 'OpenRGB ne répond pas')}`;
+  $('#cpu').textContent = `Processeur : ${String(S.cpu).replace('.', ',')} %`;
+  $$('.seg [data-m]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === S.mode));
+  $('#amb-block').hidden = S.mode !== 'ambilight'; $('#static-block').hidden = S.mode !== 'static';
+  $('#power').innerHTML = `<i class="ic" data-i="power"></i><span>${S.mode === 'off' ? 'Allumer' : 'Éteindre'}</span>`;
+  $('#power').className = 'btn ' + (S.mode === 'off' ? 'primary' : 'soft');
+  $('#glass').textContent = !stageN ? 'Place une bande autour d\'un écran dans Appareils pour voir l\'aperçu.' : S.mode === 'off' ? 'LED éteintes' : S.mode === 'static' ? 'Couleur fixe' : 'Aperçu en direct';
+  $('#capt').textContent = stageN ? 'Aperçu en direct · première bande d\'écran' : 'Aperçu';
+  const ap = S.active_profile;
+  $('#profiles').innerHTML = PROF.map((p) => { const v = S.profiles[p.id] || {}; const on = S.profile === p.id;
+    return `<div class="rowi pick" role="radio" tabindex="0" aria-checked="${on}" data-p="${p.id}"><span class="bigic"><i class="ic" data-i="${p.ic}"></i></span><div class="t"><b>${p.name}${ap === p.id && S.mode === 'ambilight' ? ' <span class="tag mint" style="margin-left:6px;vertical-align:2px">En cours</span>' : ''}</b><span>${p.txt}</span></div><span class="meta num">${v.fps} images/s</span><span class="radio"></span></div>`; }).join('');
+  $$('#profiles .pick').forEach((r) => { r.onclick = () => act('/profile?name=' + r.dataset.p); r.onkeydown = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); r.click(); } }; });
+  $('#auto').setAttribute('aria-checked', S.auto_cine);
+  const auto = S.auto_cine && S.video_fullscreen && S.mode === 'ambilight';
+  $('#autotag').hidden = !auto; $('#autotag').textContent = auto ? `Ciné auto · ${S.video_app}` : '';
+  $('#finet').textContent = `Régler le profil ${PROF.find((p) => p.id === S.profile)?.name || ''}`;
+  if (!document.activeElement || !document.activeElement.matches('#sliders input')) drawSliders();
+  if (document.activeElement !== $('#bright')) { $('#bright').value = S.brightness; fillRange($('#bright')); }
+  $('#bright-o').textContent = S.brightness + ' %';
+  $$('.sw').forEach((s) => s.setAttribute('aria-pressed', s.dataset.c === S.static_color));
+  if (document.activeElement !== $('#chex')) { $('#chex').value = '#' + S.static_color.toUpperCase(); $('#cpick').value = '#' + S.static_color; }
+  if (!document.activeElement || !document.activeElement.closest('#nlist')) drawNotifs();
+  $('#autostart').setAttribute('aria-checked', S.autostart); $('#autoupd').setAttribute('aria-checked', !!S.auto_update);
+  renderUpdate();
+  paintIcons();
+}
+function fillRange(i) { i.style.setProperty('--p', ((i.value - i.min) / (i.max - i.min)) * 100 + '%'); }
+function drawSliders() {
+  const v = S.profiles[S.profile]; if (!v) return;
+  $('#sliders').innerHTML = SL.map((s) => `<div class="slider"><label for="s-${s.k}">${s.l}<small>${s.h}</small></label><input type="range" id="s-${s.k}" data-k="${s.k}" min="${s.min}" max="${s.max}" step="${s.st}" value="${v[s.k]}"><output class="num">${s.f(+v[s.k])}</output></div>`).join('')
+    + `<div class="slider"><label for="s-bt">Seuil du noir<small>Sous ce seuil, LED éteintes</small></label><input type="range" id="s-bt" data-k="black_threshold" min="0" max="40" step="1" value="${S.black_threshold}"><output class="num">${S.black_threshold}</output></div>`;
+  $$('#sliders input').forEach((i) => { fillRange(i); const s = SL.find((x) => x.k === i.dataset.k);
+    i.oninput = () => { fillRange(i); i.nextElementSibling.textContent = s ? s.f(+i.value) : i.value; sendSet(i.dataset.k, i.value); }; });
+}
+const sendSet = debounce((k, v) => act(`/set?profile=${S.profile}&${k}=${v}`), 120);
+$('#bright').oninput = (e) => { fillRange(e.target); $('#bright-o').textContent = e.target.value + ' %'; sendBright(e.target.value); };
+const sendBright = debounce((v) => act('/brightness?v=' + v), 80);
+$$('.seg [data-m]').forEach((b) => (b.onclick = () => act('/mode?name=' + b.dataset.m)));
+$('#power').onclick = () => act('/toggle');
+$('#auto').onclick = () => act('/auto?on=' + (S.auto_cine ? 0 : 1));
+$('#reset').onclick = () => act('/reset_profile?name=' + S.profile, undefined, 'Réglages d\'origine remis.');
+$('#swatches').innerHTML = COLORS.map((c) => `<button class="sw" style="background:#${c}" data-c="${c}" aria-label="Couleur #${c}" aria-pressed="false"></button>`).join('');
+$$('.sw').forEach((s) => (s.onclick = () => act('/color?hex=' + s.dataset.c)));
+$('#cpick').oninput = debounce((e) => act('/color?hex=' + e.target.value.slice(1)), 60);
+function applyHex() { const v = $('#chex').value.trim().replace('#', ''); const ok = /^[0-9a-f]{6}$/i.test(v); $('#chex').classList.toggle('err', !ok); $('#cerr').hidden = ok; if (ok) act('/color?hex=' + v); }
+$('#capply').onclick = applyHex; $('#chex').onkeydown = (e) => { if (e.key === 'Enter') applyHex(); };
+
+/* ---------- appareils : plan ---------- */
+let VB = null, DRAG = null;
+async function loadLayout(keepVB) {
+  try { LAY = await api('/layout'); } catch (e) { return toast(e.message, true); }
+  if (!keepVB || !VB) fitView();
+  drawPlan(); drawDevList(); if (!DRAG) drawDevPanel();
+}
+function bounds() {
+  const xs = [], ys = [];
+  LAY.screens.forEach((s) => { xs.push(s.x, s.x + s.w); ys.push(s.y, s.y + s.h); });
+  LAY.devices.forEach((d) => { const p = d.place; if (p && p.kind === 'spot') { xs.push(p.x, p.x + p.w); ys.push(p.y, p.y + p.h); } d.leds.forEach(([x, y]) => { xs.push(x); ys.push(y); }); });
+  if (!xs.length) return [0, 0, 1920, 1080];
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+function fitView() {
+  const [x0, y0, x1, y1] = bounds(); const w = x1 - x0, h = y1 - y0; const prim = LAY.screens.find((s) => s.primary) || { h: 1080 };
+  VB = [x0 - w * .12 - 200, y0 - h * .15 - 200, w * 1.24 + 400, Math.max(h, prim.h * 1.9) * 1.25 + 400];
+}
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function drawPlan() {
+  const svg = $('#plan'); svg.innerHTML = ''; if (!LAY) return;
+  svg.setAttribute('viewBox', VB.join(' '));
+  const u = VB[2] / 700;   // ~1 px a l'ecran
+  LAY.screens.forEach((s) => {
+    el('rect', { x: s.x, y: s.y, width: s.w, height: s.h, rx: 18 * u, class: 'scr' + (s.primary ? ' prim' : '') }, svg);
+    const t = el('text', { x: s.x + s.w / 2, y: s.y + s.h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'middle', class: 'scrl', style: `font-size:${13 * u}px` }, svg);
+    t.textContent = s.label + (s.primary ? ' · principal' : '');
+  });
+  const frameCount = {};
+  LAY.devices.forEach((d) => {
+    const p = d.place; if (!p || !d.leds.length) return;
+    const g = el('g', { 'data-key': d.key }, svg);
+    if (p.kind === 'frame') {
+      const k = frameCount[p.screen] = (frameCount[p.screen] || 0) + 1;
+      const s = LAY.screens.find((x) => x.name === p.screen) || LAY.screens[0]; const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+      const pts = d.leds.map(([x, y]) => { const dx = x - cx, dy = y - cy; const off = (k - 1) * 7 * u; const L = Math.hypot(dx, dy) || 1;
+        const ox = Math.abs(dx) / (s.w / 2) > Math.abs(dy) / (s.h / 2) ? Math.sign(dx) * off : 0, oy = ox ? 0 : Math.sign(dy) * off; return [x + ox, y + oy]; });
+      el('polyline', { points: pts.map((q) => q.join(',')).join(' '), class: 'frame-hit' + (SEL === d.key ? ' sel' : '') }, g);
+      pts.forEach(([x, y], i) => el('circle', { cx: x, cy: y, r: 2.6 * u, class: 'ledd', 'data-g': d.offset + i, fill: '#000' }, g));
+      g.style.cursor = 'pointer'; g.onclick = () => selectDev(d.key);
+    } else {
+      const r = el('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: 10 * u, class: 'spot' + (SEL === d.key ? ' sel' : '') }, g);
+      const gapL = d.leds.length > 1 ? Math.hypot(d.leds[1][0] - d.leds[0][0], d.leds[1][1] - d.leds[0][1]) : Infinity;
+      d.leds.forEach(([x, y], i) => el('circle', { cx: x, cy: y, r: Math.max(1.2 * u, Math.min(6 * u, Math.min(p.w, p.h) / 3, gapL * .42)), class: 'ledd', 'data-g': d.offset + i, fill: '#000' }, g));
+      const t = el('text', { x: p.x + p.w / 2, y: p.y + p.h + 18 * u, 'text-anchor': 'middle', class: 'dlab', style: `font-size:${12 * u}px` }, g); t.textContent = devLabel(d);
+      r.addEventListener('pointerdown', (e) => startDrag(e, d, 'move'));
+      if (SEL === d.key) { const h = el('rect', { x: p.x + p.w - 7 * u, y: p.y + p.h - 7 * u, width: 14 * u, height: 14 * u, rx: 3 * u, class: 'handle' }, g); h.addEventListener('pointerdown', (e) => startDrag(e, d, 'size')); }
+    }
+  });
+  PREV = '';
+}
+function svgPt(e) { const svg = $('#plan'); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function startDrag(e, d, kind) {
+  e.preventDefault(); e.stopPropagation(); if (SEL !== d.key) { SEL = d.key; drawDevList(); drawDevPanel(); }
+  const p0 = svgPt(e); DRAG = { d, kind, p0, pl: { ...d.place }, moved: false };
+  const g = $(`#plan g[data-key="${CSS.escape(d.key)}"]`); const rect = g.querySelector('.spot'); rect.classList.add('drag', 'sel');
+  const mv = (ev) => { const p = svgPt(ev); const dx = p.x - p0.x, dy = p.y - p0.y; DRAG.moved = DRAG.moved || Math.hypot(dx, dy) > 4;
+    const pl = DRAG.pl;
+    if (kind === 'move') { pl.x = Math.round(d.place.x + dx); pl.y = Math.round(d.place.y + dy); g.setAttribute('transform', `translate(${dx},${dy})`); }
+    else { pl.w = Math.max(60, Math.round(d.place.w + dx)); pl.h = Math.max(40, Math.round(d.place.h + dy)); rect.setAttribute('width', pl.w); rect.setAttribute('height', pl.h); } };
+  const up = async () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+    const moved = DRAG.moved, pl = DRAG.pl; DRAG = null;
+    if (moved) { try { await api('/device/set', { key: d.key, place: pl }); } catch (err) { toast(err.message, true); } }
+    loadLayout(true); };
+  window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+}
+$('#zfit').onclick = () => { fitView(); drawPlan(); };
+$('#plan').addEventListener('wheel', (e) => { if (!VB) return; e.preventDefault(); const p = svgPt(e); const k = e.deltaY > 0 ? 1.12 : 1 / 1.12;
+  VB = [p.x - (p.x - VB[0]) * k, p.y - (p.y - VB[1]) * k, VB[2] * k, VB[3] * k]; drawPlan(); }, { passive: false });
+
+/* ---------- appareils : liste et reglages ---------- */
+function placeTxt(d) {
+  const p = d.place; if (!p) return 'Pas placé : prend la couleur moyenne de l\'écran principal';
+  if (p.kind === 'frame') { const s = LAY.screens.find((x) => x.name === p.screen); return `Autour de ${s ? s.label.toLowerCase().replace('écran', 'l\'écran') : 'l\'écran'}`; }
+  return 'Posé sur le plan';
+}
+function drawDevList() {
+  if (!LAY) return;
+  if (!LAY.devices.length) { $('#devlist').innerHTML = `<div class="empty"><i class="ic" data-i="plugs-connected"></i><h4>Aucun appareil trouvé</h4><p>${esc(S && S.openrgb || '')}. Branche tes appareils puis clique sur Rechercher.</p></div>`; paintIcons($('#devlist')); return; }
+  $('#devlist').innerHTML = LAY.devices.map((d) => `<div class="rowi" role="option" tabindex="0" aria-selected="${SEL === d.key}" data-k="${esc(d.key)}"><span class="bigic"><i class="ic" data-i="${TYPE_IC[d.type] || 'lightbulb'}"></i></span>
+    <div class="t"><b>${esc(devLabel(d))}</b><span>${esc(TYPE_FR[d.type] || 'Appareil')} · ${d.n} LED · ${esc(ROLE_TXT[d.role])} · ${esc(placeTxt(d))}</span></div><span class="dot2" data-avg="${esc(d.key)}"></span></div>`).join('');
+  $$('#devlist .rowi').forEach((r) => { r.onclick = () => selectDev(r.dataset.k); r.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.click(); } }; });
+  paintIcons($('#devlist'));
+}
+function selectDev(k) { SEL = SEL === k ? null : k; drawPlan(); drawDevList(); drawDevPanel(); if (SEL) $('#devpanel').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+function frameState(p) {
+  const segs = (p && p.segments) || []; const dir = (p && p.dir) === 'ccw' ? 'ccw' : 'cw';
+  const first = segs[0] ? segs[0][0] : 'left'; let corner = 'BL';
+  for (const c in ORDER[dir]) if (ORDER[dir][c][0] === first) corner = c;
+  const cnt = { left: 0, top: 0, right: 0, bottom: 0 }; segs.forEach(([s, n]) => (cnt[s] = +n));
+  return { dir, corner, cnt };
+}
+async function saveDev(body, msg) { try { await api('/device/set', Object.assign({ key: SEL }, body)); if (msg) toast(msg); await loadLayout(true); } catch (e) { toast(e.message, true); } }
+function defaultSpot(d) {
+  const P = LAY.screens.find((s) => s.primary) || LAY.screens[0] || { x: 0, y: 0, w: 1920, h: 1080 };
+  const [w, h] = SIZE[d.type] || [400, 300];
+  const at = { mouse: [P.x + P.w * .78, P.y + P.h * 1.12], keyboard: [P.x + P.w / 2 - w / 2, P.y + P.h * 1.1], case: [P.x + P.w + 160, P.y + P.h - h * .55],
+    gamepad: [P.x + P.w * .1, P.y + P.h * 1.12] }[d.type] || [P.x + P.w / 2 - w / 2, P.y + P.h * 1.15];
+  return { kind: 'spot', x: Math.round(at[0]), y: Math.round(at[1]), w, h, spread: .25 };
+}
+function drawDevPanel() {
+  const d = LAY && LAY.devices.find((x) => x.key === SEL);
+  if (!d) { $('#devpanel').innerHTML = ''; return; }
+  const p = d.place, kind = p ? p.kind : 'none';
+  let place = '';
+  if (kind === 'frame') {
+    const f = frameState(p); const tot = f.cnt.left + f.cnt.top + f.cnt.right + f.cnt.bottom;
+    place = `<div class="kv"><span>Écran</span><select class="field" id="fscr">${LAY.screens.map((s) => `<option value="${esc(s.name)}"${s.name === p.screen ? ' selected' : ''}>${esc(s.label)}${s.primary ? ' (principal)' : ''}</option>`).join('')}</select></div>
+      <div class="kv"><span>Où est la LED 1 ?<small>Le côté où le câble arrive</small></span><select class="field" id="fcorner">${Object.keys(CORNER_FR).map((c) => `<option value="${c}"${c === f.corner ? ' selected' : ''}>${CORNER_FR[c]}</option>`).join('')}</select></div>
+      <div class="kv"><span>Sens</span><div class="seg sm" role="group" aria-label="Sens"><button data-dir="cw" aria-pressed="${f.dir === 'cw'}">Sens des aiguilles</button><button data-dir="ccw" aria-pressed="${f.dir === 'ccw'}">Sens inverse</button></div></div>
+      <div class="kv"><span>LED par côté<small id="ftot" class="num">${tot} sur ${d.n}</small></span><div class="grid2">${ORDER[f.dir][f.corner].map((s) => `<label>${SIDE_FR[s]}<input class="field num" type="number" min="0" max="${d.n}" data-side="${s}" value="${f.cnt[s]}"></label>`).join('')}</div></div>
+      <p class="help err" id="ferr" hidden></p>`;
+  } else if (kind === 'spot') {
+    place = `<div class="slider"><label for="spread">Zone d'écran lue<small>Largeur du bord qu'il suit</small></label><input type="range" id="spread" min=".05" max="1" step=".05" value="${p.spread ?? .25}"><output class="num">${Math.round((p.spread ?? .25) * 100)} %</output></div>`;
+  }
+  $('#devpanel').innerHTML = `<h3>${esc(devLabel(d))}</h3><div class="list">
+    <div class="kv"><span>Nom<small>Aussi utilisable dans les effets</small></span><div class="line"><input class="field" id="dalias" maxlength="40" placeholder="${esc(d.name)}" value="${esc(d.alias)}" style="flex:1"><button class="btn soft sm" id="ident"><i class="ic" data-i="eye"></i>Identifier</button></div></div>
+    <div class="kv"><span>Rôle</span><div class="seg sm" role="group" aria-label="Rôle">${ROLES.map(([r, l]) => `<button data-role="${r}" aria-pressed="${d.role === r}">${l}</button>`).join('')}</div></div>
+    ${d.role === 'color' ? `<div class="kv"><span>Sa couleur</span><input type="color" id="dcol" value="#${esc(d.color)}" aria-label="Couleur de l'appareil"></div>` : ''}
+    <div class="slider"><label for="dbright">Luminosité<small>En plus de la luminosité générale</small></label><input type="range" id="dbright" min="0" max="100" step="1" value="${d.brightness}"><output class="num">${d.brightness} %</output></div>
+    <div class="kv"><span>Placement</span><div class="seg sm" role="group" aria-label="Placement"><button data-kind="frame" aria-pressed="${kind === 'frame'}">Autour d'un écran</button><button data-kind="spot" aria-pressed="${kind === 'spot'}">Posé sur le plan</button><button data-kind="none" aria-pressed="${kind === 'none'}">Pas placé</button></div></div>
+    ${place}
+    <div class="kv"><span>Images par seconde<small>Moins = plus léger. Utile pour les appareils sans fil.</small></span><select class="field" id="dfps" style="max-width:160px">${['auto', 10, 20, 30, 60].map((v) => `<option value="${v}"${(v === 'auto' ? '' : v) == (d.max_fps_set ?? '') ? ' selected' : ''}>${v === 'auto' ? `Auto (${d.max_fps})` : v}</option>`).join('')}</select></div>
+  </div>`;
+  const P = $('#devpanel');
+  $('#dalias', P).onchange = (e) => saveDev({ alias: e.target.value.trim() }, 'Nom enregistré.');
+  $('#ident', P).onclick = () => api('/device/identify?key=' + encodeURIComponent(d.key)).catch((e) => toast(e.message, true));
+  $$('[data-role]', P).forEach((b) => (b.onclick = () => saveDev({ role: b.dataset.role })));
+  if ($('#dcol', P)) $('#dcol', P).onchange = (e) => saveDev({ color: e.target.value.slice(1) });
+  const db = $('#dbright', P); fillRange(db); db.oninput = () => { fillRange(db); db.nextElementSibling.textContent = db.value + ' %'; sendDevBright(d.key, db.value); };
+  $$('[data-kind]', P).forEach((b) => (b.onclick = () => { const k = b.dataset.kind; if (k === kind) return;
+    saveDev({ place: k === 'none' ? null : k === 'frame' ? 'auto-frame' : defaultSpot(d) }, k === 'spot' ? 'Posé sur le plan. Glisse-le à sa place.' : undefined); }));
+  $('#dfps', P).onchange = (e) => saveDev({ max_fps: e.target.value });
+  if (kind === 'frame') {
+    const build = (over = {}) => { const f = frameState(p); const dir = over.dir || f.dir, corner = over.corner || f.corner;
+      const cnt = { ...f.cnt }; $$('[data-side]', P).forEach((i) => (cnt[i.dataset.side] = Math.max(0, parseInt(i.value) || 0)));
+      return { kind: 'frame', screen: over.screen || p.screen, dir, gap: p.gap || 0, segments: ORDER[dir][corner].map((s) => [s, cnt[s]]) }; };
+    $('#fscr', P).onchange = (e) => saveDev({ place: build({ screen: e.target.value }) });
+    $('#fcorner', P).onchange = (e) => saveDev({ place: build({ corner: e.target.value }) });
+    $$('[data-dir]', P).forEach((b) => (b.onclick = () => saveDev({ place: build({ dir: b.dataset.dir }) })));
+    $$('[data-side]', P).forEach((i) => (i.onchange = () => { const pl = build(); const tot = pl.segments.reduce((a, s) => a + s[1], 0);
+      $('#ftot', P).textContent = `${tot} sur ${d.n}`; const bad = tot > d.n; $('#ferr', P).hidden = !bad; $('#ferr', P).textContent = bad ? `Il y a ${tot} LED réparties, mais l'appareil n'en a que ${d.n}. Enlève-en ${tot - d.n}.` : '';
+      i.classList.toggle('err', bad); if (!bad) saveDev({ place: pl }); }));
+  }
+  if (kind === 'spot') { const sp = $('#spread', P); fillRange(sp); sp.oninput = () => { fillRange(sp); sp.nextElementSibling.textContent = Math.round(sp.value * 100) + ' %'; sendSpread(d.key, +sp.value); }; }
+  paintIcons(P);
+}
+const sendDevBright = debounce((key, v) => api('/device/set', { key, brightness: +v }).catch((e) => toast(e.message, true)), 120);
+const sendSpread = debounce((key, v) => { const d = LAY.devices.find((x) => x.key === key); api('/device/set', { key, place: { ...d.place, spread: v } }).then(() => loadLayout(true)).catch((e) => toast(e.message, true)); }, 150);
+$('#rescan').onclick = async () => { const b = $('#rescan'); b.classList.add('loading'); try { await api('/devices/rescan'); toast('Recherche lancée. Ça prend une vingtaine de secondes.'); setTimeout(() => { b.classList.remove('loading'); loadLayout(); }, 22000); } catch (e) { b.classList.remove('loading'); toast(e.message, true); } };
+
+/* ---------- effets ---------- */
+async function loadFx() {
+  try { const { effects } = await api('/effects');
+    $('#fxlist').innerHTML = effects.length ? effects.map((f) => `<div class="rowi"><div class="t"><b>${esc(f.label)}</b><span>${esc(f.description || f.name)}</span></div>${f.vars && f.vars.color ? `<input type="color" value="#${esc(f.vars.color)}" data-c="${esc(f.name)}" aria-label="Couleur de ${esc(f.label)}">` : ''}<button class="btn quiet sm" data-edit="${esc(f.name)}">Modifier</button><button class="btn soft sm" data-play="${esc(f.name)}"><i class="ic" data-i="play"></i>Lancer</button></div>`).join('')
+      : `<div class="empty"><i class="ic" data-i="sparkle"></i><h4>Aucun effet pour l'instant</h4><p>Colle un effet en dessous et enregistre-le.</p></div>`;
+    $$('[data-play]').forEach((b) => (b.onclick = () => { const c = $(`input[data-c="${CSS.escape(b.dataset.play)}"]`); act(`/play?name=${encodeURIComponent(b.dataset.play)}${c ? '&color=' + c.value.slice(1) : ''}`, undefined, 'Effet lancé.'); }));
+    $$('[data-edit]').forEach((b) => (b.onclick = async () => { const sp = await api('/effects/get?name=' + encodeURIComponent(b.dataset.edit)); $('#fxjson').value = JSON.stringify(sp, null, 2); $('#fxname').value = sp.name; $('#fxjson').focus(); }));
+    paintIcons($('#fxlist'));
+  } catch (e) { toast(e.message, true); }
+}
+function readFx() { $('#fxerr').hidden = true; $('#fxjson').classList.remove('err');
+  try { return JSON.parse($('#fxjson').value); } catch (e) { $('#fxerr').textContent = 'Le JSON est mal écrit : ' + e.message + '. Corrige-le puis relance.'; $('#fxerr').hidden = false; $('#fxjson').classList.add('err'); return null; } }
+async function fxCall(path, body, msg) { try { await api(path, body); toast(msg); return true; } catch (e) { $('#fxerr').textContent = e.message; $('#fxerr').hidden = false; $('#fxjson').classList.add('err'); return false; } }
+$('#fxplay').onclick = () => { const f = readFx(); if (f) fxCall('/play', f, 'Effet lancé.'); };
+$('#fxsave').onclick = async () => { const f = readFx(); if (!f) return; const name = $('#fxname').value.trim() || f.name;
+  if (!name) { $('#fxname').classList.add('err'); $('#fxname').focus(); return; } $('#fxname').classList.remove('err');
+  if (await fxCall('/effects/save', Object.assign({}, f, { name }), 'Effet enregistré.')) loadFx(); };
+$('#stopall').onclick = () => act('/stop', undefined, 'Effets arrêtés.');
+$('#fxjson').value = JSON.stringify({ name: 'mon-effet', vars: { color: 'ff6b45' }, base: 'black', steps: [
+  { ms: 1200, type: 'fill', color: '$color', ease: 'out' }, { ms: 150, type: 'solid', color: 'ffffff' }, { ms: 800, type: 'fade', color: '$color' }] }, null, 2);
+
+/* ---------- notifications ---------- */
+const appLabel = (id) => { const s = id.split('!')[0].split('_')[0].split('.'); return s[s.length - 1] || id; };
+function drawNotifs() {
+  const n = S.notifications; $('#nen').setAttribute('aria-checked', n.enabled);
+  const apps = Object.entries(n.apps);
+  $('#nlist').innerHTML = apps.length ? apps.map(([id, r]) => `<div class="rowi"><div class="t"><b>${esc(r.label || id)}</b><span>${r.times ? r.times + ' respiration' + (r.times > 1 ? 's' : '') : 'Ne réagit pas'}</span></div>
+    <input type="color" value="#${esc(r.color)}" data-app="${esc(id)}" aria-label="Couleur pour ${esc(r.label)}">
+    <select class="field" data-times="${esc(id)}" aria-label="Nombre de respirations">${[0, 1, 2, 3, 4, 5].map((t) => `<option value="${t}"${t == r.times ? ' selected' : ''}>${t === 0 ? 'Aucune' : t + '×'}</option>`).join('')}</select>
+    <button class="btn soft sm" data-test="${esc(id)}">Tester</button><button class="btn quiet sm" data-rm="${esc(id)}" aria-label="Retirer ${esc(r.label)}"><i class="ic" data-i="trash"></i></button></div>`).join('')
+    : `<div class="empty"><i class="ic" data-i="bell"></i><h4>Aucune appli</h4><p>Ajoute une appli en dessous.</p></div>`;
+  $$('#nlist input[type=color]').forEach((i) => (i.onchange = () => act(`/notif/set?app=${encodeURIComponent(i.dataset.app)}&color=${i.value.slice(1)}`)));
+  $$('#nlist select').forEach((s) => (s.onchange = () => act(`/notif/set?app=${encodeURIComponent(s.dataset.times)}&times=${s.value}`)));
+  $$('#nlist [data-test]').forEach((b) => (b.onclick = () => act(`/notif/test?app=${encodeURIComponent(b.dataset.test)}`)));
+  $$('#nlist [data-rm]').forEach((b) => (b.onclick = () => act(`/notif/remove?app=${encodeURIComponent(b.dataset.rm)}`, undefined, 'Appli retirée.')));
+}
+async function loadSeen() { try { const { apps } = await api('/notif/seen'); const have = S ? Object.keys(S.notifications.apps) : [];
+  $('#nadd').innerHTML = `<option value="">${apps.length ? 'Ajouter une appli qui t\'a déjà notifié…' : 'Les applis apparaissent ici après leur première notification'}</option>` + apps.filter((a) => !have.includes(a)).map((a) => `<option value="${esc(a)}">${esc(appLabel(a))}</option>`).join(''); } catch (e) {} }
+$('#naddb').onclick = async () => { const a = $('#nadd').value; if (!a) return $('#nadd').focus(); await act(`/notif/set?app=${encodeURIComponent(a)}&label=${encodeURIComponent(appLabel(a))}&color=ff6b45`, undefined, 'Appli ajoutée.'); loadSeen(); };
+$('#nen').onclick = () => act('/notif/enable?on=' + (S.notifications.enabled ? 0 : 1));
+
+/* ---------- IA / reglages ---------- */
+$('#copydoc').onclick = async () => { try { const t = await (await fetch('/doc')).text(); await navigator.clipboard.writeText(t); toast('Guide copié. Colle-le à ton IA.'); } catch (e) { toast('Impossible de copier. Ouvre /doc dans ton navigateur.', true); } };
+$('#openfx').onclick = () => api('/open-data', {}).catch((e) => toast(e.message, true));
+$('#opendata').onclick = () => api('/open-data', {}).catch((e) => toast(e.message, true));
+$('#autostart').onclick = () => act('/settings', { autostart: !S.autostart });
+$('#autoupd').onclick = async () => { const on = $('#autoupd').getAttribute('aria-checked') !== 'true'; $('#autoupd').setAttribute('aria-checked', on); act('/settings', { auto_update: on }); };
+$('#updcheck').onclick = async () => { const b = $('#updcheck'); b.classList.add('loading'); try { const u = await api('/update/check'); S.update = u; renderUpdate(); toast(u.status === 'available' ? `Lueur ${u.latest} est disponible.` : u.status === 'uptodate' ? 'Tu as la dernière version.' : (u.error || 'Vérification impossible.'), u.status === 'error'); } catch (e) { toast(e.message, true); } b.classList.remove('loading'); };
+$('#pcc').onclick = async () => { try { await api('/pc-components', {}); toast('Accepte la fenêtre de Windows. Tes composants apparaîtront dans Appareils dans une minute.'); setTimeout(loadLayout, 45000); } catch (e) { toast(e.message, true); } };
+function renderUpdate() {
+  const u = S.update; $('#vers').textContent = `Version ${S.version}`;
+  if (!u) return;
+  const msg = { uptodate: 'Tu as la dernière version.', available: `Lueur ${u.latest} est disponible.`, checking: 'Vérification…', downloading: `Téléchargement… ${u.progress} %`, installing: 'Installation… Lueur va redémarrer.', error: u.error || '', idle: '' }[u.status] || '';
+  $('#updmsg').textContent = msg + (u.status === 'available' && !u.can_install ? ' Version de développement : installe-la depuis le site.' : '');
+  const show = ['available', 'downloading', 'installing'].includes(u.status) && u.can_install;
+  $('#upd-wrap').hidden = !show;
+  if (show) $('#upd').innerHTML = u.status === 'available'
+    ? `<i class="ic" data-i="arrow-circle-up"></i><span class="t">Lueur ${esc(u.latest)} est disponible.</span>${u.url ? `<a class="btn quiet sm" href="${esc(u.url)}" target="_blank" rel="noopener">Voir les nouveautés</a>` : ''}<button class="btn primary sm" id="updgo">Installer et redémarrer</button>`
+    : `<i class="ic" data-i="download-simple"></i><span class="t">${esc(msg)}</span><div class="prog"><span style="width:${u.progress}%"></span></div>`;
+  if ($('#updgo')) $('#updgo').onclick = () => api('/update/install', {}).then((x) => { S.update = x; renderUpdate(); }).catch((e) => toast(e.message, true));
+  $('#autoupd').setAttribute('aria-checked', !!S.auto_update);
+}
+
+/* ---------- demarrage ---------- */
+(async () => {
+  try { ICONS = await (await fetch('/icons.json')).json(); } catch (e) {}
+  setTheme(localStorage.theme || (mq.matches ? 'dark' : 'light'));
+  paintIcons();
+  let fails = 0;
+  const poll = async () => { if (document.hidden) return; try { S = await api('/status'); fails = 0; render(); } catch (e) { if (++fails > 1) $('#conn').innerHTML = '<span class="dot off"></span>Lueur ne tourne pas'; } };
+  await poll(); if (location.hash) go(location.hash.slice(1)); else if (S && S.devices && !S.leds) go('appareils');
+  setInterval(poll, 2000); setInterval(preview, 100);
+})();
+</script>
+</body>
+</html>

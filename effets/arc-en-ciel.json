@@ -1,0 +1,14 @@
+{
+  "label": "Arc-en-ciel",
+  "description": "Arc-en-ciel qui tourne en continu.",
+  "fade_in": 400,
+  "fade_out": 400,
+  "steps": [
+    {
+      "ms": 0,
+      "type": "rainbow",
+      "speed": 0.25
+    }
+  ],
+  "name": "arc-en-ciel"
+}

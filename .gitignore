@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec.bak
+.vendor/
+openrgb/
+*.log
+shot*.png
+installer/version.txt

@@ -1,0 +1,47 @@
+{
+  "label": "Charge et explosion",
+  "description": "Monte en puissance, éclate en blanc, puis retombe. Modèle pour les attaques.",
+  "vars": {
+    "color": "3aa0ff"
+  },
+  "base": "black",
+  "priority": 5,
+  "steps": [
+    {
+      "ms": 1500,
+      "layers": [
+        {
+          "type": "charge",
+          "color": "$color",
+          "from": 0.05,
+          "to": 1,
+          "ease": "in",
+          "flicker": 0.2
+        },
+        {
+          "type": "fill",
+          "color": "$color",
+          "from": 0,
+          "to": 1,
+          "axis": "up",
+          "opacity": 0.6,
+          "blend": "add"
+        }
+      ]
+    },
+    {
+      "ms": 160,
+      "type": "solid",
+      "color": "ffffff"
+    },
+    {
+      "ms": 900,
+      "type": "fade",
+      "color": "$color",
+      "from": 1,
+      "to": 0,
+      "ease": "out"
+    }
+  ],
+  "name": "charge-et-explosion"
+}

@@ -1,0 +1,18 @@
+{
+  "label": "Étincelles",
+  "description": "Étincelles par-dessus l'écran pendant 3 secondes.",
+  "vars": {
+    "color": "ffffff"
+  },
+  "steps": [
+    {
+      "ms": 3000,
+      "type": "sparkle",
+      "color": "$color",
+      "density": 0.12,
+      "rate": 14,
+      "blend": "add"
+    }
+  ],
+  "name": "etincelles"
+}

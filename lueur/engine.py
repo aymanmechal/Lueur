@@ -1,0 +1,365 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Le moteur : construit la scene (ambilight, couleur, effets, flux), l'envoie a chaque appareil."""
+import ctypes, logging, math, os, sqlite3, threading, time, traceback
+import numpy as np
+from . import paths, VERSION
+from .config import Config, PROFILES_DEFAULT, PROFILE_KEYS
+from .layout import Layout, list_screens, default_frame, SIDES
+from .capture import Grabber, sample
+from .devices import Bus, default_fps
+from .effects import Effect, LAYER_TYPES, parse_color, to_hex, fx_list, fx_load, fx_save, fx_delete
+
+log = logging.getLogger('engine')
+ROLES = ('sync', 'color', 'effects', 'off')
+
+
+class _MI(ctypes.Structure):
+    _fields_ = [('cbSize', ctypes.c_ulong), ('rcMonitor', ctypes.c_long * 4), ('rcWork', ctypes.c_long * 4), ('dwFlags', ctypes.c_ulong)]
+
+
+def foreground_fullscreen_exe():
+    """Nom de l'exe au premier plan s'il est en plein ecran sur l'ecran principal, sinon None."""
+    u = ctypes.windll.user32; k = ctypes.windll.kernel32
+    hwnd = u.GetForegroundWindow()
+    if not hwnd: return None
+    r = (ctypes.c_long * 4)()
+    if not u.GetWindowRect(hwnd, ctypes.byref(r)): return None
+    mi = _MI(); mi.cbSize = ctypes.sizeof(_MI)
+    if not u.GetMonitorInfoW(u.MonitorFromWindow(hwnd, 2), ctypes.byref(mi)): return None
+    if not (mi.dwFlags & 1) or tuple(r) != tuple(mi.rcMonitor): return None
+    pid = ctypes.c_ulong(); u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    h = k.OpenProcess(0x1000, False, pid.value)
+    if not h: return None
+    try:
+        buf = ctypes.create_unicode_buffer(520); sz = ctypes.c_ulong(520)
+        if not k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(sz)): return None
+        return os.path.basename(buf.value).lower()
+    finally:
+        k.CloseHandle(h)
+
+
+class Hub:
+    def __init__(self, cfg=None):
+        self.cfg = cfg or Config()
+        self.lock = threading.RLock()
+        self.bus = Bus(self.cfg)
+        self.grab = Grabber()
+        self.screens = list_screens()
+        self.effects = {}
+        self.frame = None                 # (tableau (N,3), expiration, masque)
+        self.video_fs = False; self.video_exe = None
+        self.pending = []                 # actions a faire dans le fil du moteur (OpenRGB n'est pas thread-safe)
+        self.stats = {"fps": 0.0, "cpu": 0.0, "last_notif": None}
+        self.running = True
+        self.updater = None
+        self.rebuild()
+
+    # ---------------- disposition ----------------
+    def rebuild(self):
+        devs = []
+        for d in self.bus.devs:
+            c = self.cfg.device(d.key)
+            devs.append({"key": d.key, "name": d.name, "type": d.type, "alias": c['alias'], "n": d.n,
+                         "zones": d.zones, "place": c['place']})
+        self.lay = Layout(self.screens, devs)
+        N = self.lay.n
+        self.amb_state = np.zeros((N, 3), np.float32); self.amb_raw = np.zeros((N, 3), np.float32)
+        self.out = np.zeros((N, 3), np.float32)
+        self.role = np.zeros(N, np.int8); self.bright = np.ones(N, np.float32); self.dcolor = np.zeros((N, 3), np.float32)
+        self.dev_fps = []
+        for di, d in enumerate(self.bus.devs):
+            c = self.cfg.device(d.key)
+            o, n = self.lay.offsets[di], d.n
+            self.role[o:o + n] = ROLES.index(c['role']) if c['role'] in ROLES else 0
+            self.bright[o:o + n] = max(0, min(100, float(c['brightness']))) / 100
+            try: self.dcolor[o:o + n] = parse_color(c['color'])
+            except ValueError: self.dcolor[o:o + n] = parse_color('ff6b45')
+            self.dev_fps.append(int(c['max_fps'] or default_fps(d.type)))
+        # groupes d'echantillonnage par ecran (seulement les LED qui suivent l'ecran)
+        L = self.lay; sync = self.role == 0
+        self.groups = {}
+        for si in range(len(self.screens)):
+            g = []
+            for e in (-1, 0, 1, 2, 3):
+                idx = np.where(sync & (L.s_screen == si) & (L.s_edge == e))[0]
+                if len(idx): g.append((idx, e, L.s_a[idx], L.s_b[idx]))
+            if g: self.groups[si] = g
+        self.effects.clear(); self.frame = None
+
+    # ---------------- profils ----------------
+    def active_profile(self):
+        if self.cfg['auto_cine'] and self.video_fs: return 'cine'
+        p = self.cfg['profile']
+        return p if p in self.cfg['profiles'] else 'equilibre'
+
+    def prof(self):
+        n = self.active_profile()
+        return dict(PROFILES_DEFAULT.get(n, {}), **self.cfg['profiles'].get(n, {}))
+
+    # ---------------- ambilight ----------------
+    def ambilight(self, P):
+        a = self.cfg['ambilight']; step = max(int(P['step']), 1)
+        new = False
+        for si, groups in self.groups.items():
+            img, fresh = self.grab.grab(self.screens[si], step)
+            if img is None: continue
+            if fresh:
+                sample(img, groups, P['depth'], a.get('auto_black_bars', True), self.amb_raw)
+                new = True
+        if new:
+            raw = self.amb_raw
+            gray = raw.mean(axis=1, keepdims=True)
+            raw = np.clip(gray + (raw - gray) * P['saturation'], 0, 255)
+            self.amb_target = np.where(raw.max(axis=1, keepdims=True) < a['black_threshold'], 0, raw)
+        tgt = getattr(self, 'amb_target', None)
+        if tgt is None or tgt.shape != self.amb_state.shape: return self.amb_state
+        diff = np.abs(tgt - self.amb_state).mean()
+        if not new and diff < 0.3: return self.amb_state
+        k = P['smoothing'] ** (30.0 / max(P['fps'], 1))
+        alpha = 1.0 - k if diff < 40 else min(1.0, 1.0 - k * 0.3)
+        self.amb_state = self.amb_state + (tgt - self.amb_state) * alpha
+        return self.amb_state
+
+    def finish_amb(self, c, P):
+        c = c * np.array(self.cfg['ambilight'].get('white_balance', [1, 1, 1]), np.float32)
+        return 255.0 * np.power(np.clip(c, 0, 255) / 255.0, P['gamma'])
+
+    # ---------------- une image ----------------
+    def tick(self, now):
+        N = self.lay.n
+        mode = self.cfg['mode']
+        scene = np.zeros((N, 3), np.float32)
+        sync = self.role == 0
+        if mode == 'ambilight' and self.groups:
+            P = self.prof()
+            scene[sync] = self.finish_amb(self.ambilight(P), P)[sync]
+        else:
+            if self.grab.cams: self.grab.release()
+            if mode == 'static': scene[sync] = parse_color(self.cfg['static_color'])
+        col = self.role == 1
+        scene[col] = self.dcolor[col]
+        busy = False
+        if self.frame is not None:
+            arr, exp, m = self.frame
+            if now < exp and arr.shape[0] == N: scene = scene * (1 - m) + arr * m; busy = True
+            else: self.frame = None
+        for ch, fx in sorted(self.effects.items(), key=lambda kv: kv[1].priority):
+            r = fx.render(now, scene)
+            if r is None: self.effects.pop(ch, None)
+            else: scene = r; busy = True
+        if mode == 'manual' and not busy and not col.any():
+            return False
+        out = scene * (self.bright * (self.cfg['brightness'] / 100.0))[:, None]
+        self.out = out
+        for di, d in enumerate(self.bus.devs):
+            o = self.lay.offsets[di]
+            if self.role[o] == 3 if d.n else True: continue
+            d.send(out[o:o + d.n], now, self.dev_fps[di])
+        return True
+
+    def loop_fps(self):
+        if self.effects or self.frame is not None: return max(self.cfg['effects_fps'], 10)
+        if self.cfg['mode'] == 'ambilight' and self.groups: return self.prof()['fps']
+        return 5
+
+    def run(self):
+        frames = 0; t_fps = time.time(); cpu0 = time.process_time(); ncpu = os.cpu_count() or 1
+        while self.running:
+            try:
+                if self.bus.client is None:
+                    try:
+                        self.bus.connect()
+                        with self.lock: self.rebuild()
+                    except Exception as e:
+                        self.bus.state = f'OpenRGB indisponible : {e}'
+                        self.bus.disconnect(); time.sleep(3); continue
+                if self.bus.changed():
+                    log.info('liste des appareils changee : reconnexion')
+                    self.bus.disconnect(); continue
+                t = time.perf_counter()
+                with self.lock:
+                    while self.pending: self.pending.pop(0)()
+                    active = self.tick(time.time())
+                    fps = self.loop_fps()
+                frames += 1
+                el = time.time() - t_fps
+                if el >= 2:
+                    c = time.process_time()
+                    self.stats['fps'] = round(frames / el, 1)
+                    self.stats['cpu'] = round((c - cpu0) / el / ncpu * 100, 1)
+                    frames = 0; t_fps = time.time(); cpu0 = c
+                time.sleep(max(0.0, 1.0 / fps - (time.perf_counter() - t)) if active else 0.2)
+            except (ConnectionError, OSError, BrokenPipeError) as e:
+                log.warning('connexion perdue : %s', e)
+                self.bus.disconnect(); time.sleep(2)
+            except Exception:
+                log.error(traceback.format_exc())
+                self.grab.release(); time.sleep(1)
+        self.grab.release(); self.bus.disconnect()
+
+    # ---------------- effets ----------------
+    def play(self, spec, vars=None, channel=None, force=False):
+        ch = str(channel or spec.get('channel') or 'main')
+        fx = Effect(spec, self.lay, vars, ch)
+        cur = self.effects.get(ch)
+        if cur and not force and cur.priority > fx.priority and cur.stop_t is None: return False
+        self.effects[ch] = fx
+        return True
+
+    def stop(self, channel=None):
+        now = time.time()
+        for ch, fx in list(self.effects.items()):
+            if channel in (None, '', ch):
+                if fx.fade_out > 0 and fx.stop_t is None: fx.stop_t = now
+                elif fx.fade_out <= 0: self.effects.pop(ch, None)
+
+    def notif_flash(self, rule):
+        times = int(rule.get('times', 2))
+        if times <= 0: return
+        per = float(rule.get('ms', 500))
+        self.play({"name": "notification", "base": "black", "priority": -10, "fade_out": 250,
+                   "steps": [{"type": "pulse", "color": rule['color'], "period": per, "min": 0.12, "ms": per * times}]},
+                  channel='notif', force=True)
+
+    # ---------------- flux direct ----------------
+    def set_frame(self, body, ms):
+        L = self.lay; N = L.n
+        arr = np.zeros((N, 3), np.float32); m = np.zeros((N, 1), np.float32)
+        frames = L.frame_devices()
+
+        def put_dev(di, cols):
+            o, n = L.offsets[di], L.devices[di]['n']
+            if isinstance(cols, (str, list)) and (isinstance(cols, str) or (len(cols) == 3 and not isinstance(cols[0], (str, list)))):
+                arr[o:o + n] = parse_color(cols)
+            else:
+                for i, c in enumerate(cols[:n]): arr[o + i] = parse_color(c)
+            m[o:o + n] = 1
+
+        if 'devices' in body:
+            for sel, cols in body['devices'].items():
+                for di in np.unique(L.dev[L.select(sel) > 0]): put_dev(int(di), cols)
+        if 'colors' in body:
+            cols = body['colors']
+            if cols and isinstance(cols[0], list) and not (len(cols[0]) == 3 and isinstance(cols[0][0], (int, float))):
+                for k, lst in enumerate(cols):
+                    if k < len(frames): put_dev(frames[k], lst)
+            elif len(cols) == N and N not in [L.devices[f]['n'] for f in frames]:
+                for i, c in enumerate(cols): arr[i] = parse_color(c)
+                m[:] = 1
+            else:
+                for f in frames: put_dev(f, cols)
+        if 'zones' in body:
+            for z, c in body['zones'].items():
+                zm = L.zone(z)[:, None]; arr = arr * (1 - zm) + parse_color(c) * zm; m = np.maximum(m, zm)
+        if 'color' in body:
+            sel = L.select(body.get('device', body.get('strip', 'all')))[:, None]
+            arr = arr * (1 - sel) + parse_color(body['color']) * sel; m = np.maximum(m, sel)
+        if not m.any(): raise ValueError('frame : donne "colors", "devices", "zones" ou "color"')
+        if 'strip' in body and 'color' not in body:
+            sel = L.select(body['strip'])[:, None]; m = m * sel
+        self.frame = (arr, time.time() + ms / 1000.0, m)
+
+    def udp_frame(self, data):
+        L = self.lay; N = L.n
+        px = np.frombuffer(data, np.uint8)
+        frames = L.frame_devices()
+        arr = np.zeros((N, 3), np.float32); m = np.zeros((N, 1), np.float32)
+        if px.size == N * 3:
+            arr[:] = px.reshape(N, 3); m[:] = 1
+        elif frames:
+            n0 = L.devices[frames[0]]['n']
+            if px.size == n0 * 3:
+                for f in frames:
+                    o, n = L.offsets[f], L.devices[f]['n']; k = min(n, n0)
+                    arr[o:o + k] = px.reshape(n0, 3)[:k]; m[o:o + k] = 1
+            elif px.size == n0 * 3 * 2 and len(frames) >= 2:
+                two = px.reshape(2, n0, 3)
+                for j, f in enumerate(frames[:2]):
+                    o, n = L.offsets[f], L.devices[f]['n']; k = min(n, n0)
+                    arr[o:o + k] = two[j][:k]; m[o:o + k] = 1
+            else:
+                return
+        else:
+            return
+        with self.lock: self.frame = (arr, time.time() + 0.5, m)
+
+    # ---------------- etat ----------------
+    def layout_info(self):
+        L = self.lay; out = []
+        for di, d in enumerate(self.bus.devs):
+            c = self.cfg.device(d.key); o = L.offsets[di]
+            out.append({"key": d.key, "name": d.name, "type": d.type, "vendor": d.vendor, "n": d.n, "offset": o,
+                        "alias": c['alias'], "role": c['role'], "color": c['color'], "brightness": c['brightness'],
+                        "max_fps": self.dev_fps[di] if di < len(self.dev_fps) else None, "max_fps_set": c['max_fps'], "place": c['place'],
+                        "leds": np.round(L.pos[o:o + d.n]).astype(int).tolist() if L.placed[o:o + d.n].any() else []})
+        return {"screens": [s.as_dict() for s in self.screens], "devices": out, "leds": L.n}
+
+    def status(self):
+        st = dict(self.stats)
+        st.update(version=VERSION, connected=self.bus.client is not None, openrgb=self.bus.state,
+                  devices=len(self.bus.devs), leds=self.lay.n, strips=len(self.bus.devs),
+                  mode=self.cfg['mode'], profile=self.cfg['profile'], active_profile=self.active_profile(),
+                  auto_cine=bool(self.cfg['auto_cine']), video_fullscreen=self.video_fs, video_app=self.video_exe,
+                  brightness=self.cfg['brightness'], static_color=self.cfg['static_color'],
+                  profiles={k: dict(PROFILES_DEFAULT.get(k, {}), **v) for k, v in self.cfg['profiles'].items()},
+                  black_threshold=self.cfg['ambilight']['black_threshold'],
+                  playing=[{"channel": ch, "name": fx.name} for ch, fx in self.effects.items()],
+                  streaming=self.frame is not None, notifications=self.cfg['notifications'],
+                  autostart=bool(self.cfg['autostart']), auto_update=bool(self.cfg['updates'].get('auto_check', True)),
+                  update=(self.updater.info() if self.updater else None))
+        return st
+
+    # ---------------- veilleurs ----------------
+    def watch_video(self):
+        while self.running:
+            try:
+                if self.cfg['auto_cine'] and self.cfg['mode'] == 'ambilight':
+                    exe = foreground_fullscreen_exe()
+                    fs = exe is not None and exe in [a.lower() for a in self.cfg['video_apps']]
+                    if fs != self.video_fs: log.info('video plein ecran : %s (%s)', fs, exe)
+                    self.video_fs, self.video_exe = fs, (exe if fs else None)
+                else:
+                    self.video_fs = False; self.video_exe = None
+            except Exception as e:
+                log.warning('video : %s', e)
+            time.sleep(1.5)
+
+    def watch_screens(self):
+        while self.running:
+            time.sleep(5)
+            try:
+                s = list_screens()
+                if [x.as_dict() for x in s] != [x.as_dict() for x in self.screens]:
+                    log.info('ecrans changes : %s', [x.name for x in s])
+                    with self.lock:
+                        self.screens = s; self.grab.release(); self.grab.map = None; self.rebuild()
+            except Exception as e:
+                log.warning('ecrans : %s', e)
+
+    def watch_notifs(self):
+        p = os.path.join(os.environ.get('LOCALAPPDATA', ''), r'Microsoft\Windows\Notifications\wpndatabase.db')
+        last = None
+        while self.running:
+            try:
+                nc = self.cfg['notifications']
+                if nc.get('enabled') and os.path.exists(p):
+                    con = sqlite3.connect(f'file:{p}?mode=ro', uri=True, timeout=2)
+                    try:
+                        if last is None:
+                            last = con.execute("select coalesce(max(Id),0) from Notification").fetchone()[0]; rows = []
+                        else:
+                            rows = con.execute("select n.Id, h.PrimaryId from Notification n join NotificationHandler h "
+                                               "on h.RecordId=n.HandlerId where n.Type='toast' and n.Id > ? order by n.Id",
+                                               (last,)).fetchall()
+                    finally:
+                        con.close()
+                    for nid, app in rows:
+                        last = max(last, nid)
+                        self.seen_apps = getattr(self, 'seen_apps', {}); self.seen_apps[app] = time.time()
+                        rule = nc['apps'].get(app)
+                        if rule:
+                            with self.lock: self.notif_flash(rule)
+                            self.stats['last_notif'] = rule.get('label', app)
+            except Exception as e:
+                log.warning('notif : %s', e)
+            time.sleep(0.7)

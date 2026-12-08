@@ -1,0 +1,21 @@
+{
+  "label": "Remplissage",
+  "description": "Les LED se remplissent du bas vers le haut, puis s'éteignent.",
+  "vars": {
+    "color": "ffd000"
+  },
+  "steps": [
+    {
+      "ms": 1200,
+      "type": "fill",
+      "color": "$color",
+      "ease": "out"
+    },
+    {
+      "ms": 600,
+      "type": "fade",
+      "color": "$color"
+    }
+  ],
+  "name": "remplissage"
+}

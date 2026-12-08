@@ -1,0 +1,19 @@
+{
+  "label": "Respiration",
+  "description": "La couleur monte et redescend doucement, sans fin.",
+  "vars": {
+    "color": "ff6b45"
+  },
+  "fade_in": 300,
+  "fade_out": 400,
+  "steps": [
+    {
+      "ms": 0,
+      "type": "pulse",
+      "color": "$color",
+      "period": 3000,
+      "min": 0.1
+    }
+  ],
+  "name": "respiration"
+}
