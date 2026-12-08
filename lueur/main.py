@@ -5,7 +5,7 @@
   Lueur.exe --quit        arrete le moteur
   Lueur.exe --window effets   ouvre la fenetre sur un onglet
 """
-import sys, os, time, json, socket, threading, urllib.request, ctypes, logging
+import sys, time, json, socket, threading, urllib.request, ctypes
 from . import paths, API_PORT, VERSION
 
 

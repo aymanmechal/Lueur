@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Le moteur : construit la scene (ambilight, couleur, effets, flux), l'envoie a chaque appareil."""
-import ctypes, logging, math, os, sqlite3, threading, time, traceback
+import ctypes, logging, os, sqlite3, threading, time, traceback
 import numpy as np
-from . import paths, VERSION
-from .config import Config, PROFILES_DEFAULT, PROFILE_KEYS
-from .layout import Layout, list_screens, default_frame, SIDES
+from . import VERSION
+from .config import Config, PROFILES_DEFAULT
+from .layout import Layout, list_screens
 from .capture import Grabber, sample
 from .devices import Bus, default_fps
-from .effects import Effect, LAYER_TYPES, parse_color, to_hex, fx_list, fx_load, fx_save, fx_delete
+from .effects import Effect, parse_color
 
 log = logging.getLogger('engine')
 ROLES = ('sync', 'color', 'effects', 'off')

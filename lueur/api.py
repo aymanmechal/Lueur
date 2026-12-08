@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """API HTTP locale (127.0.0.1 seulement) + recepteur UDP."""
-import json, os, re, socket, threading, time, logging
+import json, os, re, socket, threading, logging
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import numpy as np

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Fenetre de l'app (WebView2 via pywebview). Elle affiche l'interface servie par le moteur."""
-import os, sys, time, ctypes, winreg
+import os, time, ctypes, winreg
 from . import paths, API_PORT
 
 

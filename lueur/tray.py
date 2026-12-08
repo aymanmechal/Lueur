@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Icone dans la zone de notification."""
-import os, pystray
+import pystray
 from PIL import Image
 from . import paths, system
 

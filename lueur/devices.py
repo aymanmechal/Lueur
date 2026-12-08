@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Appareils RGB via OpenRGB : lancement du serveur OpenRGB, connexion, envoi des couleurs."""
-import os, socket, subprocess, time, logging, glob
+import os, socket, subprocess, time, logging
 import numpy as np
 from . import paths
 
