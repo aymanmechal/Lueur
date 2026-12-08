@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lueur - tes LED suivent ton écran</title>
+<meta name="description" content="Lueur pilote toutes les LED de ton PC depuis une petite appli légère : ambilight, souris, clavier, manette, RAM. Gratuit et libre, pour Windows.">
+<link rel="icon" href="favicon.png">
+<style>
+@font-face{font-family:'Bricolage Grotesque';src:url(fonts/BricolageGrotesque-latin.woff2) format('woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:'Instrument Sans';src:url(fonts/InstrumentSans-latin.woff2) format('woff2');font-weight:400 700;font-display:swap}
+:root{--bg:#FBE2D3;--surface:#FFF6EF;--sunk:#F6D3C0;--line:#F0CDB9;--ink:#2B1B14;--muted:#6E5246;--accent:#FF6B45;--accent-ink:#A4381A;--on-accent:#2A1004;--accent-soft:#FFD2BF;--mint:#1A6B4F;--shadow-rgb:120 50 20;
+--font-display:'Bricolage Grotesque',ui-sans-serif,sans-serif;--font-text:'Instrument Sans',ui-sans-serif,sans-serif;
+--shadow-3:0 2px 6px rgb(var(--shadow-rgb)/.08),0 22px 52px -18px rgb(var(--shadow-rgb)/.32);--ease-spring:cubic-bezier(.34,1.45,.64,1)}
+@media (prefers-color-scheme:dark){:root{--bg:#1C1512;--surface:#261D18;--sunk:#17110E;--line:#3A2C25;--ink:#F4E9DE;--muted:#B5A193;--accent:#FF7650;--accent-ink:#FF9A7A;--accent-soft:#4A2519;--mint:#5FD3A6;--shadow-rgb:0 0 0}}
+*{box-sizing:border-box}
+html{caret-color:var(--accent);accent-color:var(--accent)}
+::selection{background:var(--accent-soft);color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--font-text)}
+a{color:var(--accent-ink)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+header{display:flex;align-items:center;gap:12px;padding:24px 0}
+header img{width:36px;height:36px}
+header b{font:700 22px var(--font-display);letter-spacing:-.025em}
+header nav{margin-left:auto;display:flex;gap:24px;font-weight:500}
+header nav a{color:var(--muted);text-decoration:none}
+header nav a:hover{color:var(--ink)}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;letter-spacing:-.025em;text-wrap:balance;margin:0}
+h1{font-size:clamp(44px,6vw,76px);line-height:1.02;margin-top:72px;max-width:14ch}
+.lead{font-size:17px;color:var(--muted);max-width:60ch;margin:20px 0 32px}
+.cta{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 18px;border-radius:10px;font:600 15px var(--font-text);text-decoration:none;transition:transform 140ms var(--ease-spring)}
+.btn:active{transform:scale(.96)}
+.btn.main{background:var(--accent);color:var(--on-accent)}
+.btn.soft{background:var(--sunk);color:var(--ink)}
+.ic{width:20px;height:20px;flex:none}
+.small{font-size:13px;color:var(--muted);margin-top:12px}
+.hero{margin:56px 0 0;border-radius:18px;overflow:hidden;box-shadow:var(--shadow-3);background:var(--surface)}
+.hero img{display:block;width:100%;height:auto}
+section{margin-top:112px}
+h2{font-size:34px;margin-bottom:12px}
+.intro{color:var(--muted);max-width:62ch;margin:0 0 32px}
+.list{background:var(--surface);border-radius:12px;padding:8px 24px}
+.row{display:grid;grid-template-columns:40px 1fr;gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .ib{width:40px;height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent-ink);display:grid;place-items:center}
+.row h3{font-size:17px;margin-bottom:2px}
+.row p{margin:0;color:var(--muted)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.shot{border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.shot img{display:block;width:100%;height:auto}
+table{width:100%;border-collapse:collapse;background:var(--surface);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:12px 16px;border-top:1px solid var(--line)}
+th{font-weight:600;font-size:13px;color:var(--muted);border-top:0}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;padding:12px 0 12px 44px;position:relative;border-top:1px solid var(--line)}
+.steps li:first-child{border-top:0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;border-radius:6px;background:var(--sunk);display:grid;place-items:center;font:700 14px var(--font-display)}
+code{font:13px ui-monospace,Consolas,monospace;background:var(--sunk);padding:2px 6px;border-radius:6px}
+pre{background:var(--sunk);border-radius:12px;padding:16px;overflow:auto}
+pre code{background:none;padding:0}
+footer{margin:112px 0 48px;padding-top:24px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;gap:24px;flex-wrap:wrap}
+footer a{color:var(--muted)}
+@media (max-width:760px){.duo{grid-template-columns:1fr}header nav{display:none}h1{margin-top:40px}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:1ms!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><img src="logo.svg" alt=""><b>Lueur</b>
+<nav><a href="#fonctions">Fonctions</a><a href="#installer">Installer</a><a href="#vie-privee">Vie privée</a><a href="https://github.com/aymanmechal/Lueur">Code source</a></nav></header>
+
+<h1>Tes LED suivent ton écran.</h1>
+<p class="lead">Lueur pilote toutes les LED de ton PC depuis une seule petite appli : bandes derrière l'écran,
+souris, clavier, manette, RAM, carte mère. Place-les sur le plan de ton bureau, l'ambilight fait le reste.</p>
+<div class="cta">
+<a class="btn main" id="dl" href="https://github.com/aymanmechal/Lueur/releases/latest"><svg class="ic" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg><span>Télécharger pour Windows</span></a>
+<a class="btn soft" href="https://github.com/aymanmechal/Lueur"><svg class="ic" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M69.12,94.15,28.5,128l40.62,33.85a8,8,0,1,1-10.24,12.29l-48-40a8,8,0,0,1,0-12.29l48-40a8,8,0,0,1,10.24,12.3Zm176,27.7-48-40a8,8,0,1,0-10.24,12.3L227.5,128l-40.62,33.85a8,8,0,1,0,10.24,12.29l48-40a8,8,0,0,0,0-12.29ZM162.73,32.48a8,8,0,0,0-10.25,4.79l-64,176a8,8,0,0,0,4.79,10.26A8.14,8.14,0,0,0,96,224a8,8,0,0,0,7.52-5.27l64-176A8,8,0,0,0,162.73,32.48Z"/></svg><span>Voir le code</span></a>
+</div>
+<p class="small" id="dlinfo">Gratuit et libre (GPL-3.0). Windows 10 et 11, 64 bits. Sans droits administrateur.</p>
+
+<div class="hero"><img src="img/appareils.png" width="1200" height="800" alt="L'onglet Appareils de Lueur : deux écrans et une bande LED placée autour de l'écran principal"></div>
+
+<section id="fonctions">
+<h2>Ce que tu as</h2>
+<p class="intro">Une appli qui reste discrète : moins de 1 % de processeur en jeu, et rien qui tourne pour rien.</p>
+<div class="list">
+<div class="row"><div class="ib"><svg class="ic" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H208a8,8,0,0,1,8,8Zm-48,48a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,224Z"/></svg></div><div><h3>Trois ambiances</h3><p>Léger pour jouer ou partager ton écran sur Discord, Équilibré au quotidien, Ciné pour les films. Lueur passe en Ciné tout seul quand une vidéo est en plein écran.</p></div></div>
+<div class="row"><div class="ib"><svg class="ic" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M200,80v32a8,8,0,0,1-16,0V88H160a8,8,0,0,1,0-16h32A8,8,0,0,1,200,80ZM96,168H72V144a8,8,0,0,0-16,0v32a8,8,0,0,0,8,8H96a8,8,0,0,0,0-16ZM232,56V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56ZM216,200V56H40V200H216Z"/></svg></div><div><h3>Le plan de ton bureau</h3><p>Glisse tes écrans, ta tour, ta souris : chaque appareil prend la couleur du bord d'écran le plus proche.</p></div></div>
+<div class="row"><div class="ib"><svg class="ic" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M144,16H112A64.07,64.07,0,0,0,48,80v96a64.07,64.07,0,0,0,64,64h32a64.07,64.07,0,0,0,64-64V80A64.07,64.07,0,0,0,144,16Zm48,64v24H136V32h8A48.05,48.05,0,0,1,192,80ZM112,32h8v72H64V80A48.05,48.05,0,0,1,112,32Zm32,192H112a48.05,48.05,0,0,1-48-48V120H192v56A48.05,48.05,0,0,1,144,224Z"/></svg></div><div><h3>Tous tes appareils</h3><p>Bandes LED, souris, clavier, manette, RAM, carte mère, carte graphique, ventilateurs : tout ce qu'OpenRGB reconnaît. Un rôle et une luminosité pour chacun.</p></div></div>
+<div class="row"><div class="ib"><svg class="ic" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216ZM48,184c7.7-13.24,16-43.92,16-80a64,64,0,1,1,128,0c0,36.05,8.28,66.73,16,80Z"/></svg></div><div><h3>Notifications</h3><p>Un message Discord ou WhatsApp ? Tes LED respirent doucement dans sa couleur, sans flash blanc.</p></div></div>
+<div class="row"><div class="ib"><svg class="ic" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M48,64a8,8,0,0,1,8-8H72V40a8,8,0,0,1,16,0V56h16a8,8,0,0,1,0,16H88V88a8,8,0,0,1-16,0V72H56A8,8,0,0,1,48,64ZM184,192h-8v-8a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0v-8h8a8,8,0,0,0,0-16Zm56-48H224V128a8,8,0,0,0-16,0v16H192a8,8,0,0,0,0,16h16v16a8,8,0,0,0,16,0V160h16a8,8,0,0,0,0-16ZM219.31,80,80,219.31a16,16,0,0,1-22.62,0L36.68,198.63a16,16,0,0,1,0-22.63L176,36.69a16,16,0,0,1,22.63,0l20.68,20.68A16,16,0,0,1,219.31,80Zm-54.63,32L144,91.31l-96,96L68.68,208ZM208,68.69,187.31,48l-32,32L176,100.69Z"/></svg></div><div><h3>Tes effets, ou ceux de ton IA</h3><p>Un effet, c'est un petit fichier JSON. Une API locale et une doc faite pour les IA permettent à n'importe quel script d'en lancer.</p></div></div>
+<div class="row"><div class="ib"><svg class="ic" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm37.66-101.66a8,8,0,0,1-11.32,11.32L136,107.31V168a8,8,0,0,1-16,0V107.31l-18.34,18.35a8,8,0,0,1-11.32-11.32l32-32a8,8,0,0,1,11.32,0Z"/></svg></div><div><h3>Mises à jour dans l'appli</h3><p>Lueur regarde s'il y a du nouveau, vérifie l'empreinte du fichier et s'installe tout seul.</p></div></div>
+</div>
+</section>
+
+<section>
+<div class="duo">
+<div class="shot"><img src="img/ambiance.png" width="1200" height="800" alt="L'onglet Ambiance : aperçu en direct des LED autour de l'écran" loading="lazy"></div>
+<div class="shot"><img src="img/effets.png" width="1200" height="800" alt="L'onglet Effets : liste des effets à lancer" loading="lazy"></div>
+</div>
+</section>
+
+<section>
+<h2>Ce que ça consomme</h2>
+<p class="intro">Mesuré sur un Ryzen 5 5600X avec deux bandes de 54 LED et un écran 1080p.</p>
+<table><thead><tr><th>Ambiance</th><th>Processeur</th><th>Images par seconde</th></tr></thead>
+<tbody><tr><td>Léger</td><td>~0,8 %</td><td>20</td></tr><tr><td>Équilibré</td><td>~1,0 %</td><td>30</td></tr><tr><td>Ciné</td><td>~2,8 %</td><td>60</td></tr></tbody></table>
+</section>
+
+<section id="installer">
+<h2>Installer</h2>
+<ol class="steps">
+<li>Télécharge <code>Lueur-Setup.exe</code> avec le bouton plus haut.</li>
+<li>Lance-le. Lueur s'installe dans ton profil, sans droits administrateur.</li>
+<li>Lueur trouve tes appareils et se lance avec Windows. Tu peux décocher ça dans Réglages.</li>
+</ol>
+<p class="small">Pour la RAM, la carte mère et la carte graphique : Réglages, puis Composants du PC. Windows te demande ton accord une fois.
+Pour vérifier le fichier : <code>Get-FileHash Lueur-Setup-x.y.z.exe</code> doit donner l'empreinte de <code>SHA256SUMS.txt</code>.</p>
+</section>
+
+<section id="vie-privee">
+<h2>Vie privée</h2>
+<p class="intro">Pas de compte, pas de pub, aucune donnée envoyée. Lueur ne parle qu'à ton PC, et à GitHub pour voir s'il y a une mise à jour (tu peux couper ça).
+Le code est ouvert : tout se vérifie.</p>
+</section>
+
+<footer>
+<span>Lueur, fait par Ayman. Licence GPL-3.0.</span>
+<a href="https://github.com/aymanmechal/Lueur/blob/main/NOTICE.md">Composants tiers (dont OpenRGB, GPL-2.0)</a>
+<a href="https://github.com/aymanmechal/Lueur/blob/main/SECURITY.md">Sécurité</a>
+<a href="https://github.com/aymanmechal/Lueur/releases">Toutes les versions</a>
+</footer>
+</div>
+<script>
+// lien direct vers le dernier installateur (sinon, la page des versions)
+fetch('https://api.github.com/repos/aymanmechal/Lueur/releases/latest').then(r => r.ok ? r.json() : null).then(d => {
+  const a = d && d.assets.find(x => /^Lueur-Setup-[\d.]+\.exe$/.test(x.name)); if (!a) return;
+  document.getElementById('dl').href = a.browser_download_url;
+  document.getElementById('dlinfo').textContent = 'Version ' + d.tag_name.replace(/^v/, '') + ', ' + Math.round(a.size / 1048576) + ' Mo. Gratuit et libre (GPL-3.0). Windows 10 et 11, 64 bits.';
+}).catch(() => {});
+</script>
+</body>
+</html>
