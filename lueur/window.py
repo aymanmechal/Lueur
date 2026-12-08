@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Fenetre de l'app (WebView2 via pywebview). Elle affiche l'interface servie par le moteur."""
-import os, sys, time, ctypes, winreg
-from . import paths, API_PORT
+import json, os, sys, time, ctypes, urllib.request
+from . import paths, system, API_PORT
 
 
 def find_window():
@@ -28,10 +28,9 @@ def open_window(tab=''):
     u = ctypes.windll.user32
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Ayman.Lueur')
     try:
-        k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize')
-        light = winreg.QueryValueEx(k, 'AppsUseLightTheme')[0] == 1
-    except OSError:
-        light = True
+        light = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{API_PORT}/status', timeout=2).read())['scheme'] == 'light'
+    except Exception:
+        light = system.windows_light()
     import webview
 
     def set_icon():

@@ -179,6 +179,7 @@ select.field{padding-right:28px}
 .plan .hint{position:absolute;left:var(--s-5);bottom:var(--s-4);font-size:var(--text-sm);color:var(--muted);pointer-events:none}
 .plan .zoom{position:absolute;right:var(--s-4);bottom:var(--s-3);display:flex;gap:4px}
 .plan svg *{vector-effect:non-scaling-stroke}
+.plan svg.pan{cursor:grabbing}
 .scr{fill:var(--sunk);stroke:var(--line);stroke-width:2}
 .scr.prim{stroke:color-mix(in srgb,var(--accent) 55%,var(--line))}
 .scrl{fill:var(--muted);font-family:var(--font-text);font-weight:500}
@@ -207,6 +208,14 @@ select.field{padding-right:28px}
 .banner .t{flex:1}
 .prog{height:6px;border-radius:6px;background:var(--sunk);overflow:hidden;width:140px}
 .prog span{display:block;height:100%;background:var(--accent);transition:width var(--dur-mid) var(--ease-out)}
+/* ---------- mode TikTok : cadre de la video ---------- */
+.zone-ed{position:relative;width:100%;max-width:640px;aspect-ratio:16/9;background:var(--sunk);border-radius:var(--r-ctl);overflow:hidden;touch-action:none;user-select:none}
+.zone-ed canvas{display:block;width:100%;height:100%}
+.zone-box{position:absolute;border:2px solid var(--accent);border-radius:4px;box-shadow:0 0 0 9999px rgb(28 21 18/.55);cursor:grab}
+.zone-box.drag{cursor:grabbing}
+.zone-box .hd{position:absolute;width:14px;height:14px;background:var(--accent);border-radius:3px}
+.zone-box .hd[data-h=nw]{left:-8px;top:-8px;cursor:nwse-resize}.zone-box .hd[data-h=ne]{right:-8px;top:-8px;cursor:nesw-resize}
+.zone-box .hd[data-h=sw]{left:-8px;bottom:-8px;cursor:nesw-resize}.zone-box .hd[data-h=se]{right:-8px;bottom:-8px;cursor:nwse-resize}
 @media (max-width:720px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.kv{grid-template-columns:minmax(0,1fr)}.plan svg{height:300px}}
 </style>
 </head>
@@ -248,6 +257,18 @@ select.field{padding-right:28px}
         <button data-m="off" aria-pressed="false"><i class="ic" data-i="power"></i>Éteint</button>
       </div>
       <div id="amb-block">
+        <h3>Mode</h3>
+        <div class="seg" role="group" aria-label="Mode de lecture de l'écran">
+          <button data-src="pc" aria-pressed="false"><i class="ic" data-i="monitor"></i>PC</button>
+          <button data-src="tiktok" aria-pressed="false"><i class="ic" data-i="device-mobile"></i>TikTok</button>
+        </div>
+        <p class="help" id="srchelp" style="margin-top:var(--s-2)"></p>
+        <div class="panel" id="tiktok-block" style="margin-top:var(--s-3)" hidden>
+          <p>Cadre la vidéo : les LED ne lisent que ce rectangle. Glisse-le pour le déplacer, tire un coin pour changer sa taille.</p>
+          <div class="zone-ed" id="zed"><canvas id="zcv" aria-hidden="true"></canvas>
+            <div class="zone-box" id="zbox" role="img" aria-label="Zone de la vidéo"><span class="hd" data-h="nw"></span><span class="hd" data-h="ne"></span><span class="hd" data-h="sw"></span><span class="hd" data-h="se"></span></div></div>
+          <div class="line"><button class="btn soft sm" id="zdetect"><i class="ic" data-i="scan"></i>Détecter la vidéo</button><button class="btn quiet sm" id="zcenter"><i class="ic" data-i="frame-corners"></i>Centrer en 9:16</button></div>
+        </div>
         <h3>Profil</h3>
         <div class="list" role="radiogroup" aria-label="Profil" id="profiles"></div>
         <div class="list" style="margin-top:var(--s-3)">
@@ -280,7 +301,7 @@ select.field{padding-right:28px}
       </div>
       <div class="plan">
         <svg id="plan" aria-label="Plan de ton bureau, vu de face"></svg>
-        <p class="hint" id="planhint">Glisse un appareil pour le déplacer, le coin corail change sa taille. Molette : zoom.</p>
+        <p class="hint" id="planhint">Glisse un appareil pour le déplacer, le coin corail change sa taille. Glisse le fond pour te déplacer, molette pour zoomer.</p>
       </div>
       <h3>Tes appareils</h3>
       <div class="list devs" id="devlist" role="listbox" aria-label="Appareils"></div>
@@ -345,6 +366,14 @@ select.field{padding-right:28px}
         <div class="rowi"><div class="t"><b>Chercher les mises à jour</b><span>Une fois au démarrage, puis toutes les 6 heures. Rien ne s'installe sans ton accord.</span></div>
           <button class="tog" role="switch" id="autoupd" aria-label="Chercher les mises à jour"></button></div>
       </div>
+      <h3>Apparence</h3>
+      <div class="seg" role="group" aria-label="Thème de Lueur" id="themes">
+        <button data-th="auto" aria-pressed="false"><i class="ic" data-i="circle-half"></i>Comme Windows</button>
+        <button data-th="aybar" aria-pressed="false"><i class="ic" data-i="circle-half"></i>Comme AyBar</button>
+        <button data-th="light" aria-pressed="false"><i class="ic" data-i="sun"></i>Clair</button>
+        <button data-th="dark" aria-pressed="false"><i class="ic" data-i="moon"></i>Sombre</button>
+      </div>
+      <p class="help" style="margin-top:var(--s-2)">« Comme AyBar » suit le mode clair / sombre choisi dans AyBar, heures de jour et de nuit comprises.</p>
       <h3>Version</h3>
       <div class="panel">
         <div class="line"><span id="vers" class="num"></span><span class="grow"></span><button class="btn soft sm" id="updcheck"><i class="ic" data-i="arrows-clockwise"></i>Chercher maintenant</button></div>
@@ -420,10 +449,11 @@ $$('.nav[data-v]').forEach((b) => (b.onclick = () => {
 }));
 
 /* ---------- theme ---------- */
-function setTheme(t, save) { root.dataset.theme = t; const d = t === 'dark'; $('#theme').innerHTML = `<i class="ic" data-i="${d ? 'sun' : 'moon'}"></i><span class="lbl">${d ? 'Clair' : 'Sombre'}</span>`; paintIcons($('#theme')); if (save) localStorage.theme = t; }
-$('#theme').onclick = () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark', true);
+// le choix (Windows, AyBar, clair, sombre) est garde par le moteur, qui donne le mode a afficher dans /status
+function setTheme(t) { if (root.dataset.theme === t) return; root.dataset.theme = t; const d = t === 'dark'; $('#theme').innerHTML = `<i class="ic" data-i="${d ? 'sun' : 'moon'}"></i><span class="lbl">${d ? 'Clair' : 'Sombre'}</span>`; paintIcons($('#theme')); }
+$('#theme').onclick = () => act('/theme', { name: root.dataset.theme === 'dark' ? 'light' : 'dark' });
+$$('#themes [data-th]').forEach((b) => (b.onclick = () => act('/theme', { name: b.dataset.th })));
 const mq = matchMedia('(prefers-color-scheme: dark)');
-mq.onchange = () => { if (!localStorage.theme) setTheme(mq.matches ? 'dark' : 'light'); };
 
 /* ---------- apercu (ambiance) ---------- */
 let stageN = 0;
@@ -476,6 +506,10 @@ function render() {
   $$('.sw').forEach((s) => s.setAttribute('aria-pressed', s.dataset.c === S.static_color));
   if (document.activeElement !== $('#chex')) { $('#chex').value = '#' + S.static_color.toUpperCase(); $('#cpick').value = '#' + S.static_color; }
   if (!document.activeElement || !document.activeElement.closest('#nlist')) drawNotifs();
+  setTheme(S.scheme); $$('#themes [data-th]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.th === S.theme));
+  $$('.seg [data-src]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.src === S.source));
+  $('#srchelp').textContent = S.source === 'tiktok' ? 'Seule la vidéo compte, même si le reste de l\'écran est noir.' : 'Tout l\'écran. Les bandes noires des films sont ignorées.';
+  $('#tiktok-block').hidden = S.source !== 'tiktok'; if (!ZDRAG) drawZone();
   $('#autostart').setAttribute('aria-checked', S.autostart); $('#autoupd').setAttribute('aria-checked', !!S.auto_update);
   renderUpdate();
   paintIcons();
@@ -500,6 +534,38 @@ $$('.sw').forEach((s) => (s.onclick = () => act('/color?hex=' + s.dataset.c)));
 $('#cpick').oninput = debounce((e) => act('/color?hex=' + e.target.value.slice(1)), 60);
 function applyHex() { const v = $('#chex').value.trim().replace('#', ''); const ok = /^[0-9a-f]{6}$/i.test(v); $('#chex').classList.toggle('err', !ok); $('#cerr').hidden = ok; if (ok) act('/color?hex=' + v); }
 $('#capply').onclick = applyHex; $('#chex').onkeydown = (e) => { if (e.key === 'Enter') applyHex(); };
+
+/* ---------- mode TikTok : cadre de la video ---------- */
+let ZDRAG = null;
+function drawZone(z = S.tiktok_zone) { const b = $('#zbox').style; b.left = z[0] * 100 + '%'; b.top = z[1] * 100 + '%'; b.width = (z[2] - z[0]) * 100 + '%'; b.height = (z[3] - z[1]) * 100 + '%'; }
+async function thumb() {
+  if (document.hidden || view !== 'ambiance' || !S || S.mode !== 'ambilight' || S.source !== 'tiktok') return;
+  let t; try { t = await api('/capture/thumb', {}); } catch (e) { return; }
+  const cv = $('#zcv'), raw = atob(t.rgb); cv.width = t.w; cv.height = t.h; $('#zed').style.aspectRatio = `${t.w} / ${t.h}`;
+  const ctx = cv.getContext('2d'), im = ctx.createImageData(t.w, t.h);
+  for (let i = 0, j = 0; i < raw.length; i += 3, j += 4) { im.data[j] = raw.charCodeAt(i); im.data[j + 1] = raw.charCodeAt(i + 1); im.data[j + 2] = raw.charCodeAt(i + 2); im.data[j + 3] = 255; }
+  ctx.putImageData(im, 0, 0);
+}
+$('#zbox').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); const r = $('#zed').getBoundingClientRect(), h = e.target.dataset.h, z0 = [...S.tiktok_zone];
+  ZDRAG = { z: [...z0] }; $('#zbox').classList.add('drag'); $('#zbox').setPointerCapture(e.pointerId);
+  const clamp = (v) => Math.min(1, Math.max(0, v)), MIN = .05;
+  const mv = (ev) => { const dx = (ev.clientX - e.clientX) / r.width, dy = (ev.clientY - e.clientY) / r.height; const z = [...z0];
+    if (!h) { const w = z0[2] - z0[0], hh = z0[3] - z0[1]; z[0] = Math.min(1 - w, Math.max(0, z0[0] + dx)); z[1] = Math.min(1 - hh, Math.max(0, z0[1] + dy)); z[2] = z[0] + w; z[3] = z[1] + hh; }
+    else {
+      if (h.includes('w')) z[0] = Math.min(clamp(z0[0] + dx), z0[2] - MIN); else z[2] = Math.max(clamp(z0[2] + dx), z0[0] + MIN);
+      if (h.includes('n')) z[1] = Math.min(clamp(z0[1] + dy), z0[3] - MIN); else z[3] = Math.max(clamp(z0[3] + dy), z0[1] + MIN);
+    }
+    ZDRAG.z = z; drawZone(z); };
+  const up = () => { $('#zbox').removeEventListener('pointermove', mv); $('#zbox').removeEventListener('pointerup', up); $('#zbox').classList.remove('drag');
+    const z = ZDRAG.z; ZDRAG = null; act('/tiktok/zone', { zone: z }); };
+  $('#zbox').addEventListener('pointermove', mv); $('#zbox').addEventListener('pointerup', up);
+});
+$('#zcenter').onclick = () => { const cv = $('#zcv'), ar = cv.width && cv.height ? cv.width / cv.height : 16 / 9, w = (9 / 16) / ar;
+  act('/tiktok/zone', { zone: [(1 - w) / 2, 0, (1 + w) / 2, 1] }, 'Zone centrée en 9:16.'); };
+$('#zdetect').onclick = () => { const b = $('#zdetect'); b.disabled = true; toast('Affiche ta vidéo en grand : détection dans 5 secondes.');
+  setTimeout(async () => { b.disabled = false; await act('/tiktok/detect', {}, 'Vidéo trouvée, zone réglée.'); thumb(); }, 5000); };
+$$('.seg [data-src]').forEach((b) => (b.onclick = () => act('/source?name=' + b.dataset.src).then(thumb)));
 
 /* ---------- appareils : plan ---------- */
 let VB = null, DRAG = null;
@@ -567,6 +633,18 @@ function startDrag(e, d, kind) {
     loadLayout(true); };
   window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
 }
+$('#plan').addEventListener('pointerdown', (e) => {
+  if (!VB || e.button !== 0 || e.target.closest('.spot, .handle')) return;
+  const svg = $('#plan'), r = svg.getBoundingClientRect(), v0 = [...VB], k = Math.max(VB[2] / r.width, VB[3] / r.height);
+  let moved = false;
+  const mv = (ev) => { const dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY;
+    if (!moved && Math.hypot(dx, dy) < 4) return; moved = true; svg.classList.add('pan');
+    VB = [v0[0] - dx * k, v0[1] - dy * k, v0[2], v0[3]]; svg.setAttribute('viewBox', VB.join(' ')); };
+  const eat = (ev) => ev.stopPropagation();   // un glisser ne selectionne pas la bande sous le curseur
+  const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); svg.classList.remove('pan');
+    if (moved) { svg.addEventListener('click', eat, true); setTimeout(() => svg.removeEventListener('click', eat, true)); } };
+  window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+});
 $('#zfit').onclick = () => { fitView(); drawPlan(); };
 $('#plan').addEventListener('wheel', (e) => { if (!VB) return; e.preventDefault(); const p = svgPt(e); const k = e.deltaY > 0 ? 1.12 : 1 / 1.12;
   VB = [p.x - (p.x - VB[0]) * k, p.y - (p.y - VB[1]) * k, VB[2] * k, VB[3] * k]; drawPlan(); }, { passive: false });
@@ -718,12 +796,12 @@ function renderUpdate() {
 /* ---------- demarrage ---------- */
 (async () => {
   try { ICONS = await (await fetch('/icons.json')).json(); } catch (e) {}
-  setTheme(localStorage.theme || (mq.matches ? 'dark' : 'light'));
+  setTheme(mq.matches ? 'dark' : 'light');
   paintIcons();
   let fails = 0;
   const poll = async () => { if (document.hidden) return; try { S = await api('/status'); fails = 0; render(); } catch (e) { if (++fails > 1) $('#conn').innerHTML = '<span class="dot off"></span>Lueur ne tourne pas'; } };
   await poll(); if (location.hash) go(location.hash.slice(1)); else if (S && S.devices && !S.leds) go('appareils');
-  setInterval(poll, 2000); setInterval(preview, 100);
+  setInterval(poll, 2000); setInterval(preview, 100); setInterval(thumb, 1000);
 })();
 </script>
 </body>

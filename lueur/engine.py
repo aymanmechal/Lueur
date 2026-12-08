@@ -8,6 +8,7 @@ from .layout import Layout, list_screens
 from .capture import Grabber, sample
 from .devices import Bus, default_fps
 from .effects import Effect, parse_color
+from .system import color_scheme
 
 log = logging.getLogger('engine')
 ROLES = ('sync', 'color', 'effects', 'off')
@@ -99,12 +100,13 @@ class Hub:
     # ---------------- ambilight ----------------
     def ambilight(self, P):
         a = self.cfg['ambilight']; step = max(int(P['step']), 1)
+        zone = a['tiktok_zone'] if a.get('source') == 'tiktok' else None
         new = False
         for si, groups in self.groups.items():
             img, fresh = self.grab.grab(self.screens[si], step)
             if img is None: continue
             if fresh:
-                sample(img, groups, P['depth'], a.get('auto_black_bars', True), self.amb_raw)
+                sample(img, groups, P['depth'], a.get('auto_black_bars', True), self.amb_raw, zone)
                 new = True
         if new:
             raw = self.amb_raw
@@ -303,6 +305,8 @@ class Hub:
                   brightness=self.cfg['brightness'], static_color=self.cfg['static_color'],
                   profiles={k: dict(PROFILES_DEFAULT.get(k, {}), **v) for k, v in self.cfg['profiles'].items()},
                   black_threshold=self.cfg['ambilight']['black_threshold'],
+                  source=self.cfg['ambilight']['source'], tiktok_zone=self.cfg['ambilight']['tiktok_zone'],
+                  theme=self.cfg['theme'], scheme=color_scheme(self.cfg['theme']),
                   playing=[{"channel": ch, "name": fx.name} for ch, fx in self.effects.items()],
                   streaming=self.frame is not None, notifications=self.cfg['notifications'],
                   autostart=bool(self.cfg['autostart']), auto_update=bool(self.cfg['updates'].get('auto_check', True)),

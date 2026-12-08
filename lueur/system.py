@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Integration Windows : lancement au demarrage, composants du PC (droits admin), lancement des processus."""
-import os, sys, subprocess, tempfile, ctypes, winreg, logging
+import json, os, sys, subprocess, tempfile, time, ctypes, winreg, logging
 from . import paths
 
 log = logging.getLogger('system')
@@ -46,6 +46,43 @@ def autostart_ok():
             return winreg.QueryValueEx(k, 'Lueur')[0] == subprocess.list2cmdline(self_cmd('--background'))
     except OSError:
         return False
+
+
+def windows_light(key='AppsUseLightTheme'):
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as k:
+            return winreg.QueryValueEx(k, key)[0] == 1
+    except OSError:
+        return True
+
+
+def aybar_light():
+    """Mode clair / sombre d'AyBar, d'apres ses reglages. None si AyBar n'est pas installe.
+    « Soleil » sans calcul de position : on prend ses heures de jour et de nuit."""
+    try:
+        with open(os.path.join(os.environ.get('APPDATA', ''), 'AyBar', 'config.json'), encoding='utf-8') as f:
+            c = json.load(f)
+    except (OSError, ValueError):
+        return None
+    mode = c.get('mode', 'auto')
+    if mode in ('light', 'dark'): return mode == 'light'
+    if mode in ('hours', 'sun'):
+        try:
+            mins = lambda s: int(s[:2]) * 60 + int(s[3:5])
+            day, night = mins(c.get('dayStart', '07:00')), mins(c.get('nightStart', '20:00'))
+        except (TypeError, ValueError):
+            day, night = 420, 1200
+        t = time.localtime(); now = t.tm_hour * 60 + t.tm_min
+        return day <= now < night if day <= night else not (night <= now < day)
+    return windows_light('SystemUsesLightTheme')      # Auto d'AyBar : le mode systeme de Windows
+
+
+def color_scheme(choice):
+    """'light' ou 'dark' pour l'interface : choix fixe, comme Windows (auto) ou comme AyBar."""
+    if choice in ('light', 'dark'): return choice
+    light = aybar_light() if choice == 'aybar' else None
+    if light is None: light = windows_light()
+    return 'light' if light else 'dark'
 
 
 PC_SCRIPT = r"""

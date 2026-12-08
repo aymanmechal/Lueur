@@ -152,6 +152,9 @@ L'image reste affichée 500 ms après le dernier paquet, puis l'ambiance revient
 | `GET /mode?name=ambilight\|static\|off\|manual` | Source : écran, couleur fixe, éteint, ou `manual` (rien sauf effets / frames). |
 | `GET /profile?name=leger\|equilibre\|cine` | Profil de l'ambiance écran. |
 | `GET /auto?on=1\|0` | Passage auto en Ciné quand une vidéo est en plein écran. |
+| `GET /source?name=pc\|tiktok` | Lecture de l'écran : tout l'écran (`pc`) ou seulement le cadre de la vidéo (`tiktok`). |
+| `POST /tiktok/zone` `{"zone": [g, h, d, b]}` | Cadre de la vidéo en fractions de l'écran (0 à 1). `POST /tiktok/detect` le trouve tout seul. |
+| `POST /theme` `{"name": "auto"}` | Thème de la fenêtre : `auto` (Windows), `aybar`, `light`, `dark`. |
 | `GET /color?hex=ff6a00` | Couleur fixe (passe en mode couleur, sauf avec `keep_mode=1`). |
 | `GET /brightness?v=0..100` | Luminosité générale (s'applique aussi aux effets). |
 | `GET /toggle` | Allumer / éteindre. |

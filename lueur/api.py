@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """API HTTP locale (127.0.0.1 seulement) + recepteur UDP."""
-import json, os, re, socket, threading, logging
+import base64, json, os, re, socket, threading, logging
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import numpy as np
@@ -9,16 +9,25 @@ from .config import PROFILES_DEFAULT, PROFILE_KEYS
 from .effects import LAYER_TYPES, parse_color, to_hex, fx_list, fx_load, fx_save, fx_delete
 from .engine import ROLES
 from .layout import default_frame
+from .capture import find_video
 
 log = logging.getLogger('api')
 STATIC = {'.html': 'text/html', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml',
           '.md': 'text/markdown', '.png': 'image/png', '.ico': 'image/x-icon', '.js': 'text/javascript', '.css': 'text/css'}
 POST_ONLY = {'/quit', '/pc-components', '/update/install', '/open-data', '/effects/save', '/effects/delete',
-             '/device/set', '/device/forget', '/settings'}
+             '/device/set', '/device/forget', '/settings', '/theme', '/tiktok/zone', '/tiktok/detect', '/capture/thumb'}
 ALLOWED_ORIGINS = re.compile(r'^(null|https?://(127\.0\.0\.1|localhost)(:\d+)?)$')
 
 
 def truthy(v): return str(v).lower() in ('1', 'true', 'on', 'oui', 'yes')
+
+
+def screen_image(H):
+    """Derniere image captee de l'ecran qui a des LED (reduite)."""
+    for si in H.groups:
+        img = H.grab.last.get(H.screens[si].name)
+        if img is not None: return img
+    raise ValueError("Pas d'image de l'ecran : mets la source sur Ecran et place une bande autour de l'ecran.")
 
 
 def act(H, path, q, body):
@@ -57,6 +66,24 @@ def act(H, path, q, body):
             for k in PROFILE_KEYS:
                 if g(k) is not None: pr[k] = int(num(k)) if k in ('fps', 'step') else num(k)
             if g('black_threshold') is not None: cfg['ambilight']['black_threshold'] = num('black_threshold')
+        elif path == '/theme':
+            if g('name') not in ('auto', 'aybar', 'light', 'dark'): raise ValueError('theme : auto, aybar, light ou dark')
+            cfg['theme'] = g('name')
+        elif path == '/source':
+            if g('name') not in ('pc', 'tiktok'): raise ValueError('source : pc ou tiktok')
+            cfg['ambilight']['source'] = g('name'); cfg['mode'] = 'ambilight'
+        elif path == '/tiktok/zone':
+            z = [max(0.0, min(1.0, float(v))) for v in (g('zone') or [])]
+            if len(z) != 4 or z[2] - z[0] < .05 or z[3] - z[1] < .05: raise ValueError('zone : [gauche, haut, droite, bas] entre 0 et 1')
+            cfg['ambilight']['tiktok_zone'] = [round(v, 4) for v in z]
+        elif path == '/tiktok/detect':
+            z = find_video(screen_image(H))
+            if z is None: raise ValueError("Aucune video trouvee a l'ecran. Lance ta video puis recommence.")
+            if z[2] - z[0] < .05 or z[3] - z[1] < .05: raise ValueError('La zone trouvee est trop petite.')
+            cfg['ambilight']['tiktok_zone'] = z
+        elif path == '/capture/thumb':
+            img = screen_image(H); k = max(1, img.shape[1] // 320); t = np.ascontiguousarray(img[::k, ::k])
+            return 200, {"w": t.shape[1], "h": t.shape[0], "rgb": base64.b64encode(t.tobytes()).decode()}
         elif path == '/reset_profile':
             name = g('name') or H.active_profile()
             cfg['profiles'][name] = dict(PROFILES_DEFAULT.get(name, {}))

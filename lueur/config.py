@@ -24,7 +24,9 @@ DEFAULT = {
     "static_color": "ff6b45",
     "brightness": 100,
     "effects_fps": 50,
-    "ambilight": {"black_threshold": 10, "white_balance": [1.0, 0.95, 0.85], "auto_black_bars": True},
+    "ambilight": {"black_threshold": 10, "white_balance": [1.0, 0.95, 0.85], "auto_black_bars": True,
+                  "source": "pc", "tiktok_zone": [0.3418, 0.0, 0.6582, 1.0]},   # tiktok : seule la zone de la video est lue
+    "theme": "auto",          # auto (Windows), aybar, light, dark
     "devices": {},
     "notifications": {"enabled": True, "apps": {
         "com.squirrel.Discord.Discord": {"color": "5865f2", "times": 2, "label": "Discord"},
