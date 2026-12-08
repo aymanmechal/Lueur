@@ -51,21 +51,34 @@ class Grabber:
         if not self.cams: self.map = None
 
 
-def black_bars(img):
-    H, W, _ = img.shape
-    lr, lc = int(H * .25), int(W * .25)
-    rows = img[:, ::4].mean(axis=(1, 2)); cols = img[::4, :].mean(axis=(0, 2))
-    t = s = 0
-    while t < lr and rows[t] < 6 and rows[H - 1 - t] < 6: t += 1
-    while s < lc and cols[s] < 6 and cols[W - 1 - s] < 6: s += 1
-    return (0 if t >= lr else t), (0 if s >= lc else s)
+def black_bars(img, dark=20):
+    """Bandes sombres autour de l'image utile : films (haut / bas) ou video verticale type TikTok (gauche / droite).
+
+    Renvoie (haut, bas, gauche, droite) en pixels. Chaque cote est cherche a part, sur la mediane de chaque
+    ligne et de chaque colonne : le texte et les boutons d'une interface sombre ne cassent pas la detection.
+    """
+    s = img[::2, ::2]
+    lum = np.maximum(np.maximum(s[..., 0], s[..., 1]), s[..., 2])
+    h, w = lum.shape
+    rows = np.partition(lum, w // 2, axis=1)[:, w // 2]
+    cols = np.partition(lum, h // 2, axis=0)[h // 2]
+
+    def ends(prof, limit):
+        lit = np.flatnonzero(prof >= dark)
+        if not len(lit): return 0, 0
+        a, b = int(lit[0]), len(prof) - 1 - int(lit[-1])
+        return (2 * a if a <= limit else 0), (2 * b if b <= limit else 0)
+
+    top, bottom = ends(rows, h * .25)
+    left, right = ends(cols, w * .42)
+    return top, bottom, left, right
 
 
 def sample(img, groups, depth, auto_bars, out):
     """groups : liste de (indices_led, bord, a, b) pour cet ecran. Ecrit les couleurs moyennes dans out."""
     H, W, _ = img.shape
-    top, side = black_bars(img) if auto_bars else (0, 0)
-    y0, y1, x0, x1 = top, H - top, side, W - side
+    top, bottom, left, right = black_bars(img) if auto_bars else (0, 0, 0, 0)
+    y0, y1, x0, x1 = top, H - bottom, left, W - right
     h, w = max(y1 - y0, 1), max(x1 - x0, 1)
     dx, dy = max(int(w * depth), 1), max(int(h * depth), 1)
     for idx, edge, a, b in groups:

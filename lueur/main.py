@@ -59,9 +59,10 @@ def run_engine():
 
 
 def run_window(tab=''):
-    u = ctypes.windll.user32
-    h = u.FindWindowW(None, 'Lueur')
+    from .window import find_window, open_window
+    h = find_window()
     if h:
+        u = ctypes.windll.user32
         u.ShowWindow(h, 9); u.SetForegroundWindow(h); return 0
     if not engine_up():
         from . import system
@@ -69,7 +70,6 @@ def run_window(tab=''):
         for _ in range(60):
             if engine_up(): break
             time.sleep(0.2)
-    from .window import open_window
     open_window(tab)
     return 0
 
