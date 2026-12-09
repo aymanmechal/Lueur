@@ -6,13 +6,17 @@
 <title>Lueur - tes LED suivent ton écran</title>
 <meta name="description" content="Lueur pilote toutes les LED de ton PC depuis une petite appli légère : ambilight, souris, clavier, manette, RAM. Gratuit et libre, pour Windows.">
 <link rel="icon" href="favicon.png">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 @font-face{font-family:'Bricolage Grotesque';src:url(fonts/BricolageGrotesque-latin.woff2) format('woff2');font-weight:200 800;font-display:swap}
 @font-face{font-family:'Instrument Sans';src:url(fonts/InstrumentSans-latin.woff2) format('woff2');font-weight:400 700;font-display:swap}
 :root{--bg:#FBE2D3;--surface:#FFF6EF;--sunk:#F6D3C0;--line:#F0CDB9;--ink:#2B1B14;--muted:#6E5246;--accent:#FF6B45;--accent-ink:#A4381A;--on-accent:#2A1004;--accent-soft:#FFD2BF;--mint:#1A6B4F;--shadow-rgb:120 50 20;
 --font-display:'Bricolage Grotesque',ui-sans-serif,sans-serif;--font-text:'Instrument Sans',ui-sans-serif,sans-serif;
 --shadow-3:0 2px 6px rgb(var(--shadow-rgb)/.08),0 22px 52px -18px rgb(var(--shadow-rgb)/.32);--ease-spring:cubic-bezier(.34,1.45,.64,1)}
-@media (prefers-color-scheme:dark){:root{--bg:#1C1512;--surface:#261D18;--sunk:#17110E;--line:#3A2C25;--ink:#F4E9DE;--muted:#B5A193;--accent:#FF7650;--accent-ink:#FF9A7A;--accent-soft:#4A2519;--mint:#5FD3A6;--shadow-rgb:0 0 0}}
+:root{color-scheme:light}
+[data-theme=dark]{--bg:#1C1512;--surface:#261D18;--sunk:#17110E;--line:#3A2C25;--ink:#F4E9DE;--muted:#B5A193;--accent:#FF7650;--accent-ink:#FF9A7A;--accent-soft:#4A2519;--mint:#5FD3A6;--shadow-rgb:0 0 0;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1C1512;--surface:#261D18;--sunk:#17110E;--line:#3A2C25;--ink:#F4E9DE;--muted:#B5A193;--accent:#FF7650;--accent-ink:#FF9A7A;--accent-soft:#4A2519;--mint:#5FD3A6;--shadow-rgb:0 0 0;color-scheme:dark}}
 *{box-sizing:border-box}
 html{caret-color:var(--accent);accent-color:var(--accent)}
 ::selection{background:var(--accent-soft);color:var(--ink)}
@@ -62,14 +66,18 @@ pre{background:var(--sunk);border-radius:12px;padding:16px;overflow:auto}
 pre code{background:none;padding:0}
 footer{margin:112px 0 48px;padding-top:24px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;gap:24px;flex-wrap:wrap}
 footer a{color:var(--muted)}
-@media (max-width:760px){.duo{grid-template-columns:1fr}header nav{display:none}h1{margin-top:40px}}
+#theme{all:unset;cursor:pointer;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;color:var(--muted);margin-left:12px}
+#theme:hover{background:var(--sunk);color:var(--ink)}
+#theme:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#theme>svg{display:none}#theme[data-mode=auto] .auto,#theme[data-mode=light] .sun,#theme[data-mode=dark] .moon,#theme:not([data-mode]) .auto{display:block}
+@media (max-width:760px){.duo{grid-template-columns:1fr}header nav{display:none}#theme{margin-left:auto}h1{margin-top:40px}}
 @media (prefers-reduced-motion:reduce){*{transition-duration:1ms!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header><img src="logo.svg" alt=""><b>Lueur</b>
-<nav><a href="#fonctions">Fonctions</a><a href="#installer">Installer</a><a href="#vie-privee">Vie privée</a><a href="https://github.com/aymanmechal/Lueur">Code source</a></nav></header>
+<nav><a href="#fonctions">Fonctions</a><a href="#installer">Installer</a><a href="#vie-privee">Vie privée</a><a href="https://github.com/aymanmechal/Lueur">Code source</a></nav><button id="theme" type="button" aria-label="Thème"><svg class="ic auto" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H208a8,8,0,0,1,8,8Z"/></svg><svg class="ic sun" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg><svg class="ic moon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg></button></header>
 
 <h1>Tes LED suivent ton écran.</h1>
 <p class="lead">Lueur pilote toutes les LED de ton PC depuis une seule petite appli : bandes derrière l'écran,
@@ -134,6 +142,21 @@ Le code est ouvert : tout se vérifie.</p>
 </footer>
 </div>
 <script>
+// thème : auto (suit le thème de Windows / du système), clair ou sombre
+(() => {
+  const root = document.documentElement, b = document.getElementById('theme');
+  const MODES = ['auto', 'light', 'dark'];
+  const LABELS = { auto: 'Thème : automatique, suit le PC', light: 'Thème : clair', dark: 'Thème : sombre' };
+  let mode = root.dataset.theme || 'auto';
+  function setMode(m) {
+    mode = m;
+    if (m === 'auto') delete root.dataset.theme; else root.dataset.theme = m;
+    try { m === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', m); } catch (e) {}
+    b.dataset.mode = m; b.setAttribute('aria-label', LABELS[m]); b.title = LABELS[m];
+  }
+  b.addEventListener('click', () => setMode(MODES[(MODES.indexOf(mode) + 1) % 3]));
+  setMode(mode);
+})();
 // lien direct vers le dernier installateur (sinon, la page des versions)
 fetch('https://api.github.com/repos/aymanmechal/Lueur/releases/latest').then(r => r.ok ? r.json() : null).then(d => {
   const a = d && d.assets.find(x => /^Lueur-Setup-[\d.]+\.exe$/.test(x.name)); if (!a) return;
