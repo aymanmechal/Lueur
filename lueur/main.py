@@ -58,12 +58,29 @@ def run_engine():
     return 0
 
 
+def show_existing(find_window, wait=0.0):
+    """Ramene la fenetre deja ouverte au premier plan ; attend jusqu'a `wait` s qu'elle apparaisse."""
+    end = time.time() + wait
+    while True:
+        h = find_window()
+        if h:
+            u = ctypes.windll.user32
+            u.ShowWindow(h, 9); u.SetForegroundWindow(h); return True
+        if time.time() >= end: return False
+        time.sleep(0.2)
+
+
 def run_window(tab=''):
     from .window import find_window, open_window
-    h = find_window()
-    if h:
-        u = ctypes.windll.user32
-        u.ShowWindow(h, 9); u.SetForegroundWindow(h); return 0
+    if show_existing(find_window): return 0
+    # plusieurs clics rapides lancent plusieurs Lueur.exe avant que la 1re fenetre existe : un verrou nomme
+    # (garde ouvert jusqu'a la fin du processus) laisse une seule fenetre, les autres la ramenent puis s'arretent
+    k = ctypes.windll.kernel32
+    k.CreateMutexW.restype = ctypes.c_void_p
+    k.CreateMutexW(None, False, 'Local\\LueurFenetre')
+    if k.GetLastError() == 183:       # ERROR_ALREADY_EXISTS
+        show_existing(find_window, wait=10)
+        return 0
     if not engine_up():
         from . import system
         system.spawn('--background')
