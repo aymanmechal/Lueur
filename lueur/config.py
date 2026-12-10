@@ -35,11 +35,14 @@ DEFAULT = {
     }},
     "updates": {"auto_check": True},
     "autostart": True,
+    "power_off": True,        # eteindre les LED quand le PC s'eteint ou se met en veille
+    "favorite_colors": [],
+    "wiz": [],                # ampoules WiZ ajoutees : {"mac", "ip", "name"}
 }
 
 # reglages d'un appareil (cle = identifiant stable de l'appareil)
 DEVICE_DEFAULT = {"name": "", "alias": "", "role": "sync", "color": "ff6b45", "brightness": 100,
-                  "max_fps": None, "place": None}
+                  "max_fps": None, "place": None, "off_with_pc": True}
 
 
 def deep_merge(a, b):

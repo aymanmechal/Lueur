@@ -52,11 +52,29 @@ class Hub:
         self.pending = []                 # actions a faire dans le fil du moteur (OpenRGB n'est pas thread-safe)
         self.stats = {"fps": 0.0, "cpu": 0.0, "last_notif": None}
         self.running = True
+        self.asleep = False               # PC en veille ou qui s'eteint : plus rien n'est envoye
         self.updater = None
         self.rebuild()
 
     # ---------------- disposition ----------------
+    def fix_screens(self):
+        """Windows renumerote parfois les ecrans (DISPLAY1 et DISPLAY2 s'echangent quand un ecran se rallume) :
+        chaque bande retrouve son ecran par l'identifiant du moniteur, qui, lui, ne change pas."""
+        by_id = {s.id: s.name for s in self.screens if s.id}
+        ids = {s.name: s.id for s in self.screens}
+        changed = False
+        for c in self.cfg['devices'].values():
+            pl = c.get('place')
+            if not pl or pl.get('kind') != 'frame': continue
+            sid = pl.get('screen_id')
+            if sid in by_id:
+                if pl.get('screen') != by_id[sid]: pl['screen'] = by_id[sid]; changed = True
+            elif not sid and ids.get(pl.get('screen')):
+                pl['screen_id'] = ids[pl['screen']]; changed = True
+        if changed: self.cfg.save()
+
     def rebuild(self):
+        self.fix_screens()
         devs = []
         for d in self.bus.devs:
             c = self.cfg.device(d.key)
@@ -181,7 +199,7 @@ class Hub:
                 t = time.perf_counter()
                 with self.lock:
                     while self.pending: self.pending.pop(0)()
-                    active = self.tick(time.time())
+                    active = not self.asleep and self.tick(time.time())
                     fps = self.loop_fps()
                 frames += 1
                 el = time.time() - t_fps
@@ -198,6 +216,37 @@ class Hub:
                 log.error(traceback.format_exc())
                 self.grab.release(); time.sleep(1)
         self.grab.release(); self.bus.disconnect()
+
+    # ---------------- arret et veille du PC ----------------
+    def lights_off(self):
+        """Eteint les appareils choisis dans les reglages (fil du moteur)."""
+        for d in self.bus.devs:
+            if not self.cfg.device(d.key)['off_with_pc']: continue
+            try: d.off()
+            except Exception as e: log.warning('%s : extinction impossible (%s)', d.name, e)
+
+    def power_down(self, why):
+        """Le PC s'eteint ou se met en veille. Appele par le veilleur d'alimentation : on attend que le moteur
+        ait tout eteint (Windows laisse quelques secondes)."""
+        if not self.cfg['power_off'] or self.asleep: return
+        log.info('%s : extinction des LED', why)
+        done = threading.Event()
+
+        def off():
+            self.asleep = True
+            try: self.lights_off()
+            finally: done.set()
+        with self.lock: self.pending.append(off)
+        done.wait(4)
+
+    def power_up(self, why):
+        """Sortie de veille, ou arret annule : on reconnecte tout (les appareils ont pu etre reinitialises)."""
+        if not self.asleep: return
+        log.info('%s : on rallume', why)
+
+        def on():
+            self.asleep = False; self.bus.disconnect()
+        with self.lock: self.pending.append(on)
 
     # ---------------- effets ----------------
     def play(self, spec, vars=None, channel=None, force=False):
@@ -293,6 +342,7 @@ class Hub:
             out.append({"key": d.key, "name": d.name, "type": d.type, "vendor": d.vendor, "n": d.n, "offset": o,
                         "alias": c['alias'], "role": c['role'], "color": c['color'], "brightness": c['brightness'],
                         "max_fps": self.dev_fps[di] if di < len(self.dev_fps) else None, "max_fps_set": c['max_fps'], "place": c['place'],
+                        "off_with_pc": c['off_with_pc'],
                         "leds": np.round(L.pos[o:o + d.n]).astype(int).tolist() if L.placed[o:o + d.n].any() else []})
         return {"screens": [s.as_dict() for s in self.screens], "devices": out, "leds": L.n}
 
@@ -309,7 +359,8 @@ class Hub:
                   theme=self.cfg['theme'], scheme=color_scheme(self.cfg['theme']),
                   playing=[{"channel": ch, "name": fx.name} for ch, fx in self.effects.items()],
                   streaming=self.frame is not None, notifications=self.cfg['notifications'],
-                  autostart=bool(self.cfg['autostart']), auto_update=bool(self.cfg['updates'].get('auto_check', True)),
+                  autostart=bool(self.cfg['autostart']), power_off=bool(self.cfg['power_off']),
+                  favorite_colors=self.cfg['favorite_colors'], auto_update=bool(self.cfg['updates'].get('auto_check', True)),
                   update=(self.updater.info() if self.updater else None))
         return st
 

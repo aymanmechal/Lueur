@@ -18,15 +18,29 @@ SIDE_ID = {s: i for i, s in enumerate(SIDES)}
 
 
 class Screen:
-    def __init__(self, name, x, y, w, h, primary):
+    def __init__(self, name, x, y, w, h, primary, id=''):
         self.name, self.x, self.y, self.w, self.h, self.primary = name, x, y, w, h, primary
+        self.id = id          # identifiant du moniteur : stable, contrairement au nom DISPLAYn
 
     @property
     def rect(self): return (self.x, self.y, self.x + self.w, self.y + self.h)
 
     def as_dict(self):
         return {"name": self.name, "label": self.name.replace('\\\\.\\', '').replace('DISPLAY', 'Écran '),
-                "x": self.x, "y": self.y, "w": self.w, "h": self.h, "primary": self.primary}
+                "x": self.x, "y": self.y, "w": self.w, "h": self.h, "primary": self.primary, "id": self.id}
+
+
+class _DD(ctypes.Structure):
+    _fields_ = [('cb', wintypes.DWORD), ('DeviceName', wintypes.WCHAR * 32), ('DeviceString', wintypes.WCHAR * 128),
+                ('StateFlags', wintypes.DWORD), ('DeviceID', wintypes.WCHAR * 128), ('DeviceKey', wintypes.WCHAR * 128)]
+
+
+def monitor_id(name):
+    """Identifiant du moniteur branche sur la sortie `name` (DISPLAY#HKC2496#...), ou ''."""
+    dd = _DD(); dd.cb = ctypes.sizeof(_DD)
+    if ctypes.windll.user32.EnumDisplayDevicesW(name, 0, ctypes.byref(dd), 1):    # 1 : EDD_GET_DEVICE_INTERFACE_NAME
+        return dd.DeviceID
+    return ''
 
 
 def list_screens():
@@ -43,7 +57,8 @@ def list_screens():
         mi = MI(); mi.cbSize = ctypes.sizeof(MI)
         if u.GetMonitorInfoW(hmon, ctypes.byref(mi)):
             r = mi.rcMonitor
-            out.append(Screen(mi.szDevice, r.left, r.top, r.right - r.left, r.bottom - r.top, bool(mi.dwFlags & 1)))
+            out.append(Screen(mi.szDevice, r.left, r.top, r.right - r.left, r.bottom - r.top, bool(mi.dwFlags & 1),
+                              monitor_id(mi.szDevice)))
         return 1
     try:
         u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))

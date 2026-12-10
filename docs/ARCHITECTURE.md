@@ -22,6 +22,7 @@ OpenRGB (livre dans `openrgb\`) tourne a cote en serveur sans interface (`--serv
 | `layout.py` | Plan du bureau : ecrans, placement `frame` (autour d'un ecran) ou `spot` (pose), axes des effets |
 | `effects.py` | Effets JSON : 12 types de calques, cible par appareil, fichiers dans `%APPDATA%\Lueur\effets` |
 | `devices.py` | `Bus` / `Dev` : lancement et connexion OpenRGB, envoi des couleurs, limite d'images/s par appareil |
+| `power.py` | Fenetre invisible qui recoit l'arret et la veille de Windows : le moteur eteint les LED, puis les rallume au reveil |
 | `api.py` | Serveur HTTP local + ecoute UDP (images brutes). Controle d'origine, routes sensibles en POST |
 | `updater.py` | GitHub Releases : verification, telechargement, controle SHA-256, installation `/VERYSILENT /UPDATE` |
 | `system.py` | Demarrage auto, relance de soi-meme, activation des composants du PC (PawnIO + tache admin) |

@@ -285,7 +285,8 @@ select.field{padding-right:28px}
         <h3>Couleur</h3>
         <div class="panel">
           <div class="swatches" id="swatches"></div>
-          <div class="line"><input type="color" id="cpick" aria-label="Choisir une couleur"><input class="field num" id="chex" maxlength="7" style="width:110px" aria-label="Code couleur"><button class="btn soft sm" id="capply">Appliquer</button></div>
+          <div id="favwrap" hidden><p class="help" style="margin-bottom:var(--s-2)">Tes favoris</p><div class="swatches" id="favs"></div></div>
+          <div class="line"><input type="color" id="cpick" aria-label="Choisir une couleur"><input class="field num" id="chex" maxlength="7" style="width:110px" aria-label="Code couleur"><button class="btn soft sm" id="capply">Appliquer</button><button class="btn quiet sm" id="cfav"><i class="ic" data-i="star"></i><span>Ajouter aux favoris</span></button></div>
           <p class="help err" id="cerr" hidden>Ce code n'est pas une couleur. Écris-le comme #FF6B45.</p>
         </div>
       </div>
@@ -297,7 +298,19 @@ select.field{padding-right:28px}
     <section class="view" id="v-appareils" hidden>
       <div class="head">
         <div><h2>Appareils</h2><p>Pose chaque appareil là où il est vraiment. Il prendra la couleur du bord d'écran le plus proche.</p></div>
-        <div class="line"><button class="btn quiet" id="zfit"><i class="ic" data-i="frame-corners"></i>Recentrer</button><button class="btn soft" id="rescan"><i class="ic" data-i="magnifying-glass"></i>Rechercher</button></div>
+        <div class="line"><button class="btn quiet" id="zfit"><i class="ic" data-i="frame-corners"></i>Recentrer</button><button class="btn soft" id="wizopen"><i class="ic" data-i="lightbulb"></i>Ajouter une ampoule</button><button class="btn soft" id="rescan"><i class="ic" data-i="magnifying-glass"></i>Rechercher</button></div>
+      </div>
+      <div class="panel" id="wizpanel" style="margin-bottom:var(--s-5)" hidden>
+        <h4 style="font-size:18px">Ajouter une ampoule WiZ</h4>
+        <p>Lueur pilote les ampoules WiZ (Philips et autres) par ton réseau, sans câble. Une seule fois avant :</p>
+        <ol style="padding-left:20px;display:flex;flex-direction:column;gap:6px">
+          <li>Installe l'ampoule dans l'appli WiZ, sur la même box que ce PC, et laisse-la allumée.</li>
+          <li>Dans l'appli WiZ, ouvre Paramètres, puis Sécurité, et active « Autoriser la communication locale ».</li>
+        </ol>
+        <div class="line"><button class="btn primary" id="wizfind"><i class="ic" data-i="wifi-high"></i>Chercher les ampoules</button></div>
+        <div id="wizres"></div>
+        <p class="help">Elle n'apparaît pas ? Écris son adresse IP (affichée dans ta box).</p>
+        <div class="line"><input class="field num" id="wizip" placeholder="192.168.1.20" aria-label="Adresse IP de l'ampoule" style="width:170px"><button class="btn soft sm" id="wizipadd">Ajouter cette adresse</button></div>
       </div>
       <div class="plan">
         <svg id="plan" aria-label="Plan de ton bureau, vu de face"></svg>
@@ -359,12 +372,21 @@ select.field{padding-right:28px}
 
     <!-- REGLAGES -->
     <section class="view" id="v-reglages" hidden>
-      <div class="head"><div><h2>Réglages</h2><p>Démarrage, mises à jour et composants du PC.</p></div></div>
+      <div class="head"><div><h2>Réglages</h2><p>Démarrage, extinction, mises à jour et composants du PC.</p></div></div>
       <div class="list">
         <div class="rowi"><div class="t"><b>Lancer Lueur avec Windows</b><span>Tes LED suivent l'écran dès que tu allumes le PC.</span></div>
           <button class="tog" role="switch" id="autostart" aria-label="Lancer Lueur avec Windows"></button></div>
         <div class="rowi"><div class="t"><b>Chercher les mises à jour</b><span>Une fois au démarrage, puis toutes les 6 heures. Rien ne s'installe sans ton accord.</span></div>
           <button class="tog" role="switch" id="autoupd" aria-label="Chercher les mises à jour"></button></div>
+      </div>
+      <h3>Quand tu éteins le PC</h3>
+      <div class="list">
+        <div class="rowi"><div class="t"><b>Éteindre les LED avec le PC</b><span>À l'arrêt et à la mise en veille. Elles se rallument quand tu rallumes le PC.</span></div>
+          <button class="tog" role="switch" id="poweroff" aria-label="Éteindre les LED avec le PC"></button></div>
+      </div>
+      <div id="offblock">
+        <p class="help" style="margin:var(--s-4) 0 var(--s-2)">Ce qui s'éteint :</p>
+        <div class="list" id="offlist"></div>
       </div>
       <h3>Apparence</h3>
       <div class="seg" role="group" aria-label="Thème de Lueur" id="themes">
@@ -444,7 +466,7 @@ $$('.nav[data-v]').forEach((b) => (b.onclick = () => {
   view = b.dataset.v; history.replaceState(null, '', '#' + view);
   $$('.nav[data-v]').forEach((x) => x.toggleAttribute('aria-current', x === b));
   $$('section.view').forEach((v) => (v.hidden = v.id !== 'v-' + view));
-  if (view === 'effets') loadFx(); if (view === 'appareils') loadLayout(); if (view === 'notifs') loadSeen();
+  if (view === 'effets') loadFx(); if (view === 'appareils') loadLayout(); if (view === 'notifs') loadSeen(); if (view === 'reglages') loadOffList();
   $('.main').scrollTop = 0;
 }));
 
@@ -503,6 +525,7 @@ function render() {
   if (!document.activeElement || !document.activeElement.matches('#sliders input')) drawSliders();
   if (document.activeElement !== $('#bright')) { $('#bright').value = S.brightness; fillRange($('#bright')); }
   $('#bright-o').textContent = S.brightness + ' %';
+  drawFavs();
   $$('.sw').forEach((s) => s.setAttribute('aria-pressed', s.dataset.c === S.static_color));
   if (document.activeElement !== $('#chex')) { $('#chex').value = '#' + S.static_color.toUpperCase(); $('#cpick').value = '#' + S.static_color; }
   if (!document.activeElement || !document.activeElement.closest('#nlist')) drawNotifs();
@@ -510,7 +533,8 @@ function render() {
   $$('.seg [data-src]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.src === S.source));
   $('#srchelp').textContent = S.source === 'tiktok' ? 'Seule la vidéo compte, même si le reste de l\'écran est noir.' : 'Tout l\'écran. Les bandes noires des films sont ignorées.';
   $('#tiktok-block').hidden = S.source !== 'tiktok'; if (!ZDRAG) drawZone();
-  $('#autostart').setAttribute('aria-checked', S.autostart); $('#autoupd').setAttribute('aria-checked', !!S.auto_update);
+  $('#autostart').setAttribute('aria-checked', S.autostart);
+  $('#poweroff').setAttribute('aria-checked', S.power_off); $('#offblock').hidden = !S.power_off; $('#autoupd').setAttribute('aria-checked', !!S.auto_update);
   renderUpdate();
   paintIcons();
 }
@@ -533,6 +557,17 @@ $('#swatches').innerHTML = COLORS.map((c) => `<button class="sw" style="backgrou
 $$('.sw').forEach((s) => (s.onclick = () => act('/color?hex=' + s.dataset.c)));
 $('#cpick').oninput = debounce((e) => act('/color?hex=' + e.target.value.slice(1)), 60);
 function applyHex() { const v = $('#chex').value.trim().replace('#', ''); const ok = /^[0-9a-f]{6}$/i.test(v); $('#chex').classList.toggle('err', !ok); $('#cerr').hidden = ok; if (ok) act('/color?hex=' + v); }
+let FAVS = null;
+function drawFavs() {
+  const f = S.favorite_colors || [], fav = f.includes(S.static_color);
+  $('#cfav').innerHTML = `<i class="ic" data-i="star"></i><span>${fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}</span>`;
+  if (FAVS === f.join()) return; FAVS = f.join();
+  $('#favwrap').hidden = !f.length;
+  $('#favs').innerHTML = f.map((c) => `<button class="sw" style="background:#${c}" data-c="${c}" aria-label="Couleur favorite #${c}" aria-pressed="false"></button>`).join('');
+  $$('#favs .sw').forEach((s) => (s.onclick = () => act('/color?hex=' + s.dataset.c)));
+}
+$('#cfav').onclick = () => { const c = S.static_color, on = (S.favorite_colors || []).includes(c);
+  act('/favorites', on ? { remove: c } : { add: c }, on ? 'Couleur retirée des favoris.' : 'Couleur ajoutée aux favoris.'); };
 $('#capply').onclick = applyHex; $('#chex').onkeydown = (e) => { if (e.key === 'Enter') applyHex(); };
 
 /* ---------- mode TikTok : cadre de la video ---------- */
@@ -701,6 +736,7 @@ function drawDevPanel() {
     <div class="slider"><label for="dbright">Luminosité<small>En plus de la luminosité générale</small></label><input type="range" id="dbright" min="0" max="100" step="1" value="${d.brightness}"><output class="num">${d.brightness} %</output></div>
     <div class="kv"><span>Placement</span><div class="seg sm" role="group" aria-label="Placement"><button data-kind="frame" aria-pressed="${kind === 'frame'}">Autour d'un écran</button><button data-kind="spot" aria-pressed="${kind === 'spot'}">Posé sur le plan</button><button data-kind="none" aria-pressed="${kind === 'none'}">Pas placé</button></div></div>
     ${place}
+    ${d.vendor === 'WiZ' ? `<div class="kv"><span>Ampoule WiZ<small>Pilotée par ton réseau</small></span><div class="line"><button class="btn danger sm" id="wizrm"><i class="ic" data-i="trash"></i>Retirer l'ampoule</button></div></div>` : ''}
     <div class="kv"><span>Images par seconde<small>Moins = plus léger. Utile pour les appareils sans fil.</small></span><select class="field" id="dfps" style="max-width:160px">${['auto', 10, 20, 30, 60].map((v) => `<option value="${v}"${(v === 'auto' ? '' : v) == (d.max_fps_set ?? '') ? ' selected' : ''}>${v === 'auto' ? `Auto (${d.max_fps})` : v}</option>`).join('')}</select></div>
   </div>`;
   const P = $('#devpanel');
@@ -712,6 +748,7 @@ function drawDevPanel() {
   $$('[data-kind]', P).forEach((b) => (b.onclick = () => { const k = b.dataset.kind; if (k === kind) return;
     saveDev({ place: k === 'none' ? null : k === 'frame' ? 'auto-frame' : defaultSpot(d) }, k === 'spot' ? 'Posé sur le plan. Glisse-le à sa place.' : undefined); }));
   $('#dfps', P).onchange = (e) => saveDev({ max_fps: e.target.value });
+  if ($('#wizrm', P)) $('#wizrm', P).onclick = async () => { try { await api('/wiz/remove', { key: d.key }); SEL = null; toast('Ampoule retirée.'); setTimeout(loadLayout, 800); } catch (e) { toast(e.message, true); } };
   if (kind === 'frame') {
     const build = (over = {}) => { const f = frameState(p); const dir = over.dir || f.dir, corner = over.corner || f.corner;
       const cnt = { ...f.cnt }; $$('[data-side]', P).forEach((i) => (cnt[i.dataset.side] = Math.max(0, parseInt(i.value) || 0)));
@@ -728,6 +765,24 @@ function drawDevPanel() {
 }
 const sendDevBright = debounce((key, v) => api('/device/set', { key, brightness: +v }).catch((e) => toast(e.message, true)), 120);
 const sendSpread = debounce((key, v) => { const d = LAY.devices.find((x) => x.key === key); api('/device/set', { key, place: { ...d.place, spread: v } }).then(() => loadLayout(true)).catch((e) => toast(e.message, true)); }, 150);
+/* ---------- appareils : ampoules WiZ ---------- */
+$('#wizopen').onclick = () => { const p = $('#wizpanel'); p.hidden = !p.hidden; if (!p.hidden) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+async function addWiz(body, btn) {
+  btn.classList.add('loading');
+  try { await api('/wiz/add', body); toast('Ampoule ajoutée. Elle suit maintenant ton ambiance.'); $('#wizpanel').hidden = true; $('#wizres').innerHTML = ''; setTimeout(loadLayout, 800); }
+  catch (e) { toast(e.message, true); }
+  btn.classList.remove('loading');
+}
+$('#wizfind').onclick = async () => {
+  const b = $('#wizfind'); b.classList.add('loading'); $('#wizres').innerHTML = '<p class="help">Recherche sur ton réseau…</p>';
+  try { const { bulbs } = await api('/wiz/find', {});
+    $('#wizres').innerHTML = `<div class="list">${bulbs.map((w) => `<div class="rowi"><span class="bigic"><i class="ic" data-i="lightbulb"></i></span><div class="t"><b>Ampoule WiZ</b><span class="num">${esc(w.ip)}</span></div>${w.added ? '<span class="tag mint">Déjà ajoutée</span>' : `<button class="btn primary sm" data-mac="${esc(w.mac)}" data-ip="${esc(w.ip)}">Ajouter</button>`}</div>`).join('')}</div>`;
+    $$('#wizres [data-mac]').forEach((x) => (x.onclick = () => addWiz({ mac: x.dataset.mac, ip: x.dataset.ip }, x)));
+    paintIcons($('#wizres'));
+  } catch (e) { $('#wizres').innerHTML = `<p class="help err">${esc(e.message)}</p>`; }
+  b.classList.remove('loading');
+};
+$('#wizipadd').onclick = () => { const ip = $('#wizip').value.trim(); if (!ip) return $('#wizip').focus(); addWiz({ ip }, $('#wizipadd')); };
 $('#rescan').onclick = async () => { const b = $('#rescan'); b.classList.add('loading'); try { await api('/devices/rescan'); toast('Recherche lancée. Ça prend une vingtaine de secondes.'); setTimeout(() => { b.classList.remove('loading'); loadLayout(); }, 22000); } catch (e) { b.classList.remove('loading'); toast(e.message, true); } };
 
 /* ---------- effets ---------- */
@@ -776,6 +831,16 @@ $('#copydoc').onclick = async () => { try { const t = await (await fetch('/doc')
 $('#openfx').onclick = () => api('/open-data', {}).catch((e) => toast(e.message, true));
 $('#opendata').onclick = () => api('/open-data', {}).catch((e) => toast(e.message, true));
 $('#autostart').onclick = () => act('/settings', { autostart: !S.autostart });
+$('#poweroff').onclick = () => act('/settings', { power_off: !S.power_off });
+async function loadOffList() {
+  let lay; try { lay = await api('/layout'); } catch (e) { return; }
+  $('#offlist').innerHTML = lay.devices.length ? lay.devices.map((d) => `<div class="rowi"><span class="bigic"><i class="ic" data-i="${TYPE_IC[d.type] || 'lightbulb'}"></i></span><div class="t"><b>${esc(devLabel(d))}</b><span>${esc(TYPE_FR[d.type] || 'Appareil')}</span></div>
+    <button class="tog" role="switch" data-off="${esc(d.key)}" aria-checked="${d.off_with_pc}" aria-label="Éteindre ${esc(devLabel(d))} avec le PC"></button></div>`).join('')
+    : `<div class="empty"><i class="ic" data-i="plugs-connected"></i><h4>Aucun appareil trouvé</h4><p>Tes appareils apparaîtront ici.</p></div>`;
+  $$('#offlist [data-off]').forEach((t) => (t.onclick = async () => { const on = t.getAttribute('aria-checked') !== 'true'; t.setAttribute('aria-checked', on);
+    try { await api('/device/set', { key: t.dataset.off, off_with_pc: on }); } catch (e) { t.setAttribute('aria-checked', !on); toast(e.message, true); } }));
+  paintIcons($('#offlist'));
+}
 $('#autoupd').onclick = async () => { const on = $('#autoupd').getAttribute('aria-checked') !== 'true'; $('#autoupd').setAttribute('aria-checked', on); act('/settings', { auto_update: on }); };
 $('#updcheck').onclick = async () => { const b = $('#updcheck'); b.classList.add('loading'); try { const u = await api('/update/check'); S.update = u; renderUpdate(); toast(u.status === 'available' ? `Lueur ${u.latest} est disponible.` : u.status === 'uptodate' ? 'Tu as la dernière version.' : (u.error || 'Vérification impossible.'), u.status === 'error'); } catch (e) { toast(e.message, true); } b.classList.remove('loading'); };
 $('#pcc').onclick = async () => { try { await api('/pc-components', {}); toast('Accepte la fenêtre de Windows. Tes composants apparaîtront dans Appareils dans une minute.'); setTimeout(loadLayout, 45000); } catch (e) { toast(e.message, true); } };

@@ -155,6 +155,7 @@ L'image reste affichée 500 ms après le dernier paquet, puis l'ambiance revient
 | `GET /source?name=pc\|tiktok` | Lecture de l'écran : tout l'écran (`pc`) ou seulement le cadre de la vidéo (`tiktok`). |
 | `POST /tiktok/zone` `{"zone": [g, h, d, b]}` | Cadre de la vidéo en fractions de l'écran (0 à 1). `POST /tiktok/detect` le trouve tout seul. |
 | `POST /theme` `{"name": "auto"}` | Thème de la fenêtre : `auto` (Windows), `aybar`, `light`, `dark`. |
+| `POST /settings` `{"power_off": true}` | Éteindre les LED à l'arrêt et à la mise en veille du PC (appareils cochés avec `off_with_pc`). |
 | `GET /color?hex=ff6a00` | Couleur fixe (passe en mode couleur, sauf avec `keep_mode=1`). |
 | `GET /brightness?v=0..100` | Luminosité générale (s'applique aussi aux effets). |
 | `GET /toggle` | Allumer / éteindre. |
@@ -165,7 +166,11 @@ L'image reste affichée 500 ms après le dernier paquet, puis l'ambiance revient
 | `GET /layout` | Écrans, appareils (key, type, alias, n, offset, rôle, placement, positions des LED). |
 | `GET /device/identify?key=...` | Fait respirer un appareil en corail pour le reconnaître. |
 | `GET /devices/rescan` | Cherche les appareils branchés depuis. |
-| `POST /device/set` | `{"key": "...", "role": "sync\|color\|effects\|off", "alias": "...", "color": "...", "brightness": 0-100, "place": {...}}` |
+| `POST /device/set` | `{"key": "...", "role": "sync\|color\|effects\|off", "alias": "...", "color": "...", "brightness": 0-100, "place": {...}, "off_with_pc": true}` |
+| `POST /wiz/find` | Cherche les ampoules WiZ du réseau local : `{"bulbs": [{"mac", "ip", "added"}]}`. |
+| `POST /wiz/add` | `{"mac": "...", "ip": "..."}` (après une recherche) ou `{"ip": "192.168.1.20"}` seul. |
+| `POST /wiz/remove` | `{"key": "light\|WiZ\|<mac>"}` |
+| `POST /favorites` | `{"add": "ff6b45"}` ou `{"remove": "ff6b45"}` : couleurs favorites (dans `/status`, `favorite_colors`). |
 
 **Rôles d'un appareil :** `sync` (suit l'ambiance), `color` (garde sa couleur), `effects` (noir, sauf effets), `off` (Lueur n'y touche pas, même pour les effets).
 

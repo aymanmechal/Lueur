@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Appareils RGB via OpenRGB : lancement du serveur OpenRGB, connexion, envoi des couleurs."""
-import os, socket, subprocess, time, logging
+import ipaddress, json, os, socket, subprocess, time, logging
 import numpy as np
 from . import paths
 
@@ -9,11 +9,13 @@ TASK_NAME = 'Lueur OpenRGB'
 CREATE_NO_WINDOW = 0x08000000
 DETACHED = 0x00000008 | 0x00000200
 
+MODE_MANUAL_SAVE = 1 << 8           # le mode peut etre enregistre dans l'appareil (OpenRGB)
 SLOW_TYPES = {'mouse', 'keyboard', 'mousemat', 'headset', 'headset_stand', 'gamepad', 'keypad', 'microphone', 'speaker'}
 MID_TYPES = {'motherboard', 'dram', 'gpu', 'cooler', 'case', 'storage'}
 
 
 def default_fps(t):
+    if t == 'light': return 10        # ampoules en Wi-Fi : au-dela, elles ne suivent pas
     return 20 if t in SLOW_TYPES else 30 if t in MID_TYPES else 60
 
 
@@ -105,16 +107,100 @@ class Dev:
         self.direct = True
 
     def send(self, cols, now, max_fps):
-        from openrgb.utils import RGBColor
         if self.n == 0: return
         arr = np.clip(cols, 0, 255).astype(np.uint8)
         if self.last is not None:
             if now - self.last_t < 1.0 / max(max_fps, 1): return
             # rien de visible n'a change : on n'envoie rien (sauf un rappel toutes les 2 s)
             if np.abs(arr.astype(np.int16) - self.last).max() < 2 and now - self.last_t < 2.0: return
+        self.write(arr)
+        self.last = arr.astype(np.int16); self.last_t = now
+
+    def write(self, arr):
+        from openrgb.utils import RGBColor
         self.ensure_direct()
         self.od.set_colors([RGBColor(int(r), int(g), int(b)) for r, g, b in arr], fast=True)
-        self.last = arr.astype(np.int16); self.last_t = now
+
+    def off(self):
+        """Eteint l'appareil pour l'arret du PC. Si l'appareil a un mode « Off », on le choisit, et on l'enregistre
+        dans l'appareil quand c'est possible : beaucoup de souris et manettes reprennent leur effet interne quand le
+        PC ne les pilote plus (port USB toujours alimente)."""
+        if self.n: self.write(np.zeros((self.n, 3), np.uint8))
+        m = next((m for m in self.od.modes if m.name.lower() == 'off'), None)
+        if m is not None:
+            self.od.set_mode(m, save=bool(int(m.flags) & MODE_MANUAL_SAVE))
+            self.direct = False
+        self.last = None
+
+
+WIZ_PORT = 38899
+
+
+class WizDev(Dev):
+    """Ampoule WiZ (Philips, etc.) pilotee en direct sur le reseau local, sans OpenRGB."""
+    od = None
+
+    def __init__(self, mac, ip, name=''):
+        self.mac, self.ip = mac, ip
+        self.key = f'light|WiZ|{mac}'
+        self.name = name or f'Ampoule WiZ {mac[-4:].upper()}'
+        self.type = 'light'; self.vendor = 'WiZ'; self.n = 1; self.zones = [(1, None)]; self.modes = []
+        self.last = None; self.last_t = 0.0
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    def pilot(self, params):
+        self.sock.sendto(json.dumps({"method": "setPilot", "params": params}).encode(), (self.ip, WIZ_PORT))
+
+    def write(self, arr):
+        r, g, b = (int(v) for v in arr[0]); m = max(r, g, b)
+        if m < 8:
+            self.pilot({"state": False}); return
+        # couleur a pleine intensite + variateur : l'ampoule garde une vraie couleur quand c'est sombre
+        k = 255.0 / m
+        self.pilot({"state": True, "r": round(r * k), "g": round(g * k), "b": round(b * k),
+                    "dimming": max(10, round(m / 2.55))})
+
+    def off(self):
+        self.pilot({"state": False}); self.last = None
+
+
+def local_ip():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(('10.255.255.255', 1))      # aucun paquet envoye : donne juste l'adresse de la carte reseau
+        return s.getsockname()[0]
+
+
+def wiz_find(wait=2.5, ip=None):
+    """Cherche les ampoules WiZ du reseau local (ou a une adresse precise). Renvoie {mac: ip}.
+    Diffusion sur le reseau, plus une question a chaque adresse du reseau local (certaines box filtrent la diffusion)."""
+    msg = json.dumps({"method": "getPilot", "params": {}}).encode()
+    found = {}
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        s.bind(('', 0)); s.settimeout(0.2)
+        if ip:
+            targets = [ip]
+        else:
+            targets = ['255.255.255.255']
+            try:
+                net = ipaddress.ip_network(local_ip() + '/24', strict=False)
+                if net.is_private: targets += [str(h) for h in net.hosts()]
+            except OSError:
+                pass
+        end = time.time() + wait; nxt = 0.0
+        while time.time() < end:
+            if time.time() >= nxt:          # on repose la question chaque seconde (l'UDP peut perdre un paquet)
+                for t in targets:
+                    try: s.sendto(msg, (t, WIZ_PORT))
+                    except OSError: pass
+                nxt = time.time() + 1.0
+            try:
+                data, addr = s.recvfrom(4096)
+                mac = (json.loads(data).get('result') or {}).get('mac')
+                if mac: found[mac] = addr[0]
+            except (OSError, ValueError):
+                pass
+    return found
 
 
 def make_keys(ods):
@@ -154,6 +240,7 @@ class Bus:
         self.client = OpenRGBClient(o['host'], o['port'], 'Lueur')
         ods = list(self.client.devices)
         self.devs = [Dev(od, k) for od, k in zip(ods, make_keys(ods))]
+        self.load_wiz(refresh=True)
         self.state = 'connecte'
         log.info('OpenRGB : %d appareils (%s)', len(self.devs), ', '.join(d.name for d in self.devs))
 
@@ -165,13 +252,24 @@ class Bus:
         self.client = None; self.devs = []
         self.state = 'deconnecte'
 
+    def load_wiz(self, refresh=False):
+        """Ajoute les ampoules WiZ enregistrees. refresh : retrouve leur adresse, que la box peut changer."""
+        bulbs = self.cfg['wiz']
+        if refresh and bulbs:
+            try: found = wiz_find(1.2)
+            except OSError: found = {}
+            moved = [b for b in bulbs if found.get(b['mac'], b['ip']) != b['ip']]
+            for b in moved: b['ip'] = found[b['mac']]
+            if moved: self.cfg.save()
+        self.devs = [d for d in self.devs if d.od is not None] + [WizDev(b['mac'], b['ip'], b.get('name', '')) for b in bulbs]
+
     def changed(self):
         """Le nombre d'appareils a-t-il change cote OpenRGB ? (verifie toutes les 5 s)"""
         now = time.time()
         if not self.client or now - self.count_t < 5: return False
         self.count_t = now
         self.client.comms.requestDeviceNum()
-        return self.client.device_num != len(self.devs)
+        return self.client.device_num != sum(d.od is not None for d in self.devs)
 
     def rescan(self):
         """Cherche les nouveaux appareils. Si c'est Lueur qui a lance OpenRGB, on le redemarre : c'est plus fiable

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """API HTTP locale (127.0.0.1 seulement) + recepteur UDP."""
-import base64, json, os, re, socket, threading, logging
+import base64, ipaddress, json, os, re, socket, threading, logging
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import numpy as np
 from . import paths, system
 from .config import PROFILES_DEFAULT, PROFILE_KEYS
 from .effects import LAYER_TYPES, parse_color, to_hex, fx_list, fx_load, fx_save, fx_delete
+from .devices import wiz_find
 from .engine import ROLES
 from .layout import default_frame
 from .capture import find_video
@@ -15,7 +16,10 @@ log = logging.getLogger('api')
 STATIC = {'.html': 'text/html', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml',
           '.md': 'text/markdown', '.png': 'image/png', '.ico': 'image/x-icon', '.js': 'text/javascript', '.css': 'text/css'}
 POST_ONLY = {'/quit', '/pc-components', '/update/install', '/open-data', '/effects/save', '/effects/delete',
-             '/device/set', '/device/forget', '/settings', '/theme', '/tiktok/zone', '/tiktok/detect', '/capture/thumb'}
+             '/device/set', '/device/forget', '/settings', '/theme', '/tiktok/zone', '/tiktok/detect', '/capture/thumb',
+             '/favorites', '/wiz/find', '/wiz/add', '/wiz/remove'}
+WIZ_HELP = ("Aucune ampoule n'a répondu. Vérifie qu'elle est allumée, sur la même box que le PC, et que "
+            "« Autoriser la communication locale » est activé dans l'appli WiZ (Paramètres, puis Sécurité).")
 ALLOWED_ORIGINS = re.compile(r'^(null|https?://(127\.0\.0\.1|localhost)(:\d+)?)$')
 
 
@@ -40,6 +44,24 @@ def act(H, path, q, body):
         v = g(k, d); return None if v is None else float(v)
     cfg = H.cfg; save = True; relayout = False
     path = path.rstrip('/') or '/'
+    # ampoules WiZ : on attend leur reponse sur le reseau, donc hors du verrou (le moteur continue)
+    if path == '/wiz/find':
+        have = {b['mac'] for b in cfg['wiz']}
+        found = wiz_find()
+        if not found: raise ValueError(WIZ_HELP)
+        return 200, {"bulbs": [{"mac": m, "ip": ip, "added": m in have} for m, ip in sorted(found.items())]}
+    if path == '/wiz/add':
+        ip, mac = str(g('ip') or '').strip(), g('mac')
+        if not mac:
+            try: ipaddress.IPv4Address(ip)
+            except ValueError: raise ValueError("Adresse IP invalide. Écris-la comme 192.168.1.20.")
+            mac = next(iter(wiz_find(1.5, ip=ip)), None)
+            if not mac: raise ValueError(WIZ_HELP)
+        with H.lock:
+            cfg['wiz'] = [b for b in cfg['wiz'] if b['mac'] != mac] + [{"mac": mac, "ip": ip, "name": ""}]
+            cfg.save()
+            H.pending.append(lambda: (H.bus.load_wiz(), H.rebuild()))
+            return 200, {"added": mac}
     with H.lock:
         if path == '/mode':
             m = g('name') or g('m')
@@ -100,6 +122,7 @@ def act(H, path, q, body):
             if g('alias') is not None: kw['alias'] = str(g('alias'))[:40]
             if g('color') is not None: kw['color'] = to_hex(parse_color(g('color')))
             if g('brightness') is not None: kw['brightness'] = max(0, min(100, int(num('brightness'))))
+            if g('off_with_pc') is not None: kw['off_with_pc'] = truthy(g('off_with_pc'))
             if g('max_fps') is not None: kw['max_fps'] = max(1, min(60, int(num('max_fps')))) if g('max_fps') not in ('', 'auto') else None
             if 'place' in body or g('place') is not None:
                 pl = body['place'] if 'place' in body else g('place')
@@ -134,6 +157,11 @@ def act(H, path, q, body):
             H.pending.append(H.bus.rescan)
             H.pending.append(lambda: setattr(H.bus, 'count_t', 0))
             save = False
+        elif path == '/wiz/remove':
+            key = g('key')
+            cfg['wiz'] = [b for b in cfg['wiz'] if f"light|WiZ|{b['mac']}" != key]
+            cfg['devices'].pop(key, None)
+            H.pending.append(lambda: (H.bus.load_wiz(), H.rebuild()))
         # ---------- effets ----------
         elif path == '/play':
             spec = body.get('effect') if isinstance(body.get('effect'), dict) else None
@@ -199,6 +227,15 @@ def act(H, path, q, body):
             if g('autostart') is not None:
                 cfg['autostart'] = truthy(g('autostart')); system.set_autostart(cfg['autostart'])
             if g('auto_update') is not None: cfg['updates']['auto_check'] = truthy(g('auto_update'))
+            if g('power_off') is not None: cfg['power_off'] = truthy(g('power_off'))
+        elif path == '/favorites':
+            fav = cfg['favorite_colors']
+            if g('add'):
+                c = to_hex(parse_color(g('add')))
+                if c not in fav: fav.append(c); del fav[:-24]
+            if g('remove'):
+                c = to_hex(parse_color(g('remove')))
+                if c in fav: fav.remove(c)
         elif path == '/pc-components':
             save = False
             return 200, {"started": system.enable_pc_components()}

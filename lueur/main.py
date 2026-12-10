@@ -30,6 +30,7 @@ def run_engine():
     from .api import serve, udp_listener
     from .updater import Updater
     from . import system
+    from .power import watch_power
     H = Hub()
     try:
         srv = serve(H)
@@ -40,7 +41,7 @@ def run_engine():
         try: system.set_autostart(True)
         except OSError: pass
     H.updater = Updater(H)
-    for fn in (H.watch_video, H.watch_notifs, H.watch_screens, lambda: udp_listener(H), H.updater.loop):
+    for fn in (H.watch_video, H.watch_notifs, H.watch_screens, lambda: udp_listener(H), H.updater.loop, lambda: watch_power(H)):
         threading.Thread(target=fn, daemon=True).start()
     eng = threading.Thread(target=H.run, daemon=True, name='engine')
     eng.start()
