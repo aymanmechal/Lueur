@@ -39,6 +39,20 @@ def foreground_fullscreen_exe():
         k.CloseHandle(h)
 
 
+def minutes(hhmm):
+    h, m = hhmm.split(':')
+    return int(h) * 60 + int(m)
+
+
+def dark_now(c, m):
+    """c : reglages de l'appareil ; m : minutes depuis minuit. Les heures peuvent passer minuit (20:00 a 07:00)."""
+    if not c['on']: return True
+    hr = c['hours']
+    if not hr: return False
+    a, b = minutes(hr['from']), minutes(hr['to'])
+    return not (a <= m < b if a <= b else m >= a or m < b)
+
+
 class Hub:
     def __init__(self, cfg=None):
         self.cfg = cfg or Config()
@@ -52,6 +66,7 @@ class Hub:
         self.pending = []                 # actions a faire dans le fil du moteur (OpenRGB n'est pas thread-safe)
         self.stats = {"fps": 0.0, "cpu": 0.0, "last_notif": None}
         self.running = True
+        self.dark_t = 0.0
         self.asleep = False               # PC en veille ou qui s'eteint : plus rien n'est envoye
         self.updater = None
         self.rebuild()
@@ -86,9 +101,11 @@ class Hub:
         self.out = np.zeros((N, 3), np.float32)
         self.role = np.zeros(N, np.int8); self.bright = np.ones(N, np.float32); self.dcolor = np.zeros((N, 3), np.float32)
         self.dev_fps = []
+        self.notif_ok = np.ones(N, bool); self.dark = np.zeros(N, bool); self.dark_t = 0.0
         for di, d in enumerate(self.bus.devs):
             c = self.cfg.device(d.key)
             o, n = self.lay.offsets[di], d.n
+            self.notif_ok[o:o + n] = c['notifs_when_off']
             self.role[o:o + n] = ROLES.index(c['role']) if c['role'] in ROLES else 0
             self.bright[o:o + n] = max(0, min(100, float(c['brightness']))) / 100
             try: self.dcolor[o:o + n] = parse_color(c['color'])
@@ -145,8 +162,17 @@ class Hub:
         return 255.0 * np.power(np.clip(c, 0, 255) / 255.0, P['gamma'])
 
     # ---------------- une image ----------------
+    def update_dark(self, now):
+        """LED eteintes en ce moment : interrupteur de l'appareil ou en dehors de ses heures."""
+        t = time.localtime(now); m = t.tm_hour * 60 + t.tm_min
+        for di, d in enumerate(self.bus.devs):
+            o = self.lay.offsets[di]
+            self.dark[o:o + d.n] = dark_now(self.cfg.device(d.key), m)
+
     def tick(self, now):
         N = self.lay.n
+        if now - self.dark_t >= 1: self.update_dark(now); self.dark_t = now
+        dark = self.dark
         mode = self.cfg['mode']
         scene = np.zeros((N, 3), np.float32)
         sync = self.role == 0
@@ -158,6 +184,7 @@ class Hub:
             if mode == 'static': scene[sync] = parse_color(self.cfg['static_color'])
         col = self.role == 1
         scene[col] = self.dcolor[col]
+        scene[dark] = 0
         busy = False
         if self.frame is not None:
             arr, exp, m = self.frame
@@ -167,6 +194,7 @@ class Hub:
             r = fx.render(now, scene)
             if r is None: self.effects.pop(ch, None)
             else: scene = r; busy = True
+        if busy: scene[dark & ~self.notif_ok] = 0
         if mode == 'manual' and not busy and not col.any():
             return False
         out = scene * (self.bright * (self.cfg['brightness'] / 100.0))[:, None]
@@ -343,6 +371,8 @@ class Hub:
                         "alias": c['alias'], "role": c['role'], "color": c['color'], "brightness": c['brightness'],
                         "max_fps": self.dev_fps[di] if di < len(self.dev_fps) else None, "max_fps_set": c['max_fps'], "place": c['place'],
                         "off_with_pc": c['off_with_pc'], "locked": getattr(d, 'locked', False),
+                        "on": c['on'], "hours": c['hours'], "notifs_when_off": c['notifs_when_off'],
+                        "dark_now": bool(self.dark[o]) if d.n and o < len(self.dark) else not c['on'],
                         "leds": np.round(L.pos[o:o + d.n]).astype(int).tolist() if L.placed[o:o + d.n].any() else []})
         return {"screens": [s.as_dict() for s in self.screens], "devices": out, "leds": L.n}
 

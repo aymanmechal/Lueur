@@ -166,7 +166,7 @@ L'image reste affichée 500 ms après le dernier paquet, puis l'ambiance revient
 | `GET /layout` | Écrans, appareils (key, type, alias, n, offset, rôle, placement, positions des LED). |
 | `GET /device/identify?key=...` | Fait respirer un appareil en corail pour le reconnaître. |
 | `GET /devices/rescan` | Cherche les appareils branchés depuis. |
-| `POST /device/set` | `{"key": "...", "role": "sync\|color\|effects\|off", "alias": "...", "color": "...", "brightness": 0-100, "place": {...}, "off_with_pc": true}` |
+| `POST /device/set` | `{"key": "...", "role": "sync\|color\|effects\|off", "alias": "...", "color": "...", "brightness": 0-100, "place": {...}, "off_with_pc": true, "on": true, "hours": {"from": "20:00", "to": "07:00"}, "notifs_when_off": true}`. `on` : interrupteur. `hours` (ou `null`) : allumé seulement à ces heures. `notifs_when_off` : éteint, il s'allume quand même pour les notifications et les effets. `/layout` donne aussi `dark_now`. |
 | `POST /wiz/find` | Cherche les ampoules WiZ du réseau local : `{"bulbs": [{"mac", "ip", "added"}]}`. |
 | `POST /wiz/add` | `{"mac": "...", "ip": "..."}` (après une recherche) ou `{"ip": "192.168.1.20"}` seul. Renvoie `locked: true` si l'ampoule refuse les commandes (« Autoriser tous les contrôles » dans l'appli WiZ). |
 | `POST /wiz/remove` | `{"key": "light\|WiZ\|<mac>"}` |

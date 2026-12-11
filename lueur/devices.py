@@ -15,7 +15,7 @@ MID_TYPES = {'motherboard', 'dram', 'gpu', 'cooler', 'case', 'storage'}
 
 
 def default_fps(t, name=''):
-    if t == 'light': return 10        # ampoules en Wi-Fi : au-dela, elles ne suivent pas
+    if t == 'light': return 4         # ampoules en Wi-Fi : au-dela, elles mettent en file et prennent du retard
     # les bandes Robobloq mettent en file ce qu'elles ne suivent pas : a 60 images/s, elles prennent du retard
     if name.startswith('Robobloq'): return 30
     return 20 if t in SLOW_TYPES else 30 if t in MID_TYPES else 60
@@ -139,8 +139,13 @@ WIZ_PORT = 38899
 
 
 class WizDev(Dev):
-    """Ampoule WiZ (Philips, etc.) pilotee en direct sur le reseau local, sans OpenRGB."""
+    """Ampoule WiZ (Philips, etc.) pilotee en direct sur le reseau local, sans OpenRGB.
+    Mesure sur une BEK01 : son Wi-Fi dort et ne se reveille qu'environ toutes les 1,2 s (economie d'energie), donc une
+    commande met 0 a 1,2 s a arriver, quoi qu'on fasse. Au-dela de 4 a 5 commandes par seconde, elle les met en file
+    et en perd. On envoie donc la couleur la plus recente au plus 4 fois par seconde, et on la renvoie tant que
+    l'ampoule ne l'a pas confirmee (sinon un paquet perdu laissait l'ampoule sur une ancienne couleur)."""
     od = None
+    RESEND = 1.5              # pas de confirmation apres ce delai : on renvoie
 
     def __init__(self, mac, ip, name=''):
         self.mac, self.ip = mac, ip
@@ -149,11 +154,15 @@ class WizDev(Dev):
         self.type = 'light'; self.vendor = 'WiZ'; self.n = 1; self.zones = [(1, None)]; self.modes = []
         self.last = None; self.last_t = 0.0
         self.locked = False       # l'ampoule refuse les commandes (reglage de securite de l'appli WiZ)
+        self.done = None          # derniere commande confirmee par l'ampoule
+        self.wait = None          # (numero, commande, heure d'envoi) : derniere commande envoyee
+        self.seq = 0
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.sock.setblocking(False)
 
-    def pilot(self, params):
-        self.read_replies()
-        self.sock.sendto(json.dumps({"method": "setPilot", "params": params}).encode(), (self.ip, WIZ_PORT))
+    def pilot(self, params, now=None):
+        self.seq += 1
+        self.sock.sendto(json.dumps({"id": self.seq, "method": "setPilot", "params": params}).encode(), (self.ip, WIZ_PORT))
+        self.wait = (self.seq, params, now if now is not None else time.time())
 
     def read_replies(self):
         """Lit les reponses deja arrivees, sans attendre. Les ampoules recentes refusent les commandes non signees
@@ -161,23 +170,31 @@ class WizDev(Dev):
         while True:
             try: data = self.sock.recv(4096)
             except OSError: return
-            try: err = json.loads(data).get('error')
+            try: msg = json.loads(data)
             except ValueError: continue
+            err = msg.get('error')
             locked = bool(err) and err.get('code') in (-32602, -32605)
             if locked and not self.locked: log.warning('%s : commandes refusees par l\'ampoule (%s)', self.name, err)
             self.locked = locked
+            if self.wait and msg.get('id') == self.wait[0] and not err: self.done = self.wait[1]
 
-    def write(self, arr):
+    @staticmethod
+    def params(arr):
         r, g, b = (int(v) for v in arr[0]); m = max(r, g, b)
-        if m < 8:
-            self.pilot({"state": False}); return
+        if m < 8: return {"state": False}
         # couleur a pleine intensite + variateur : l'ampoule garde une vraie couleur quand c'est sombre
         k = 255.0 / m
-        self.pilot({"state": True, "r": round(r * k), "g": round(g * k), "b": round(b * k),
-                    "dimming": max(10, round(m / 2.55))})
+        return {"state": True, "r": round(r * k), "g": round(g * k), "b": round(b * k), "dimming": max(10, round(m / 2.55))}
+
+    def send(self, cols, now, max_fps):
+        self.read_replies()
+        want = self.params(np.clip(cols, 0, 255))
+        if want == self.done or now - self.last_t < 1.0 / max(max_fps, 1): return
+        if self.wait and self.wait[1] == want and now - self.wait[2] < self.RESEND: return
+        self.pilot(want, now); self.last_t = now
 
     def off(self):
-        self.pilot({"state": False}); self.last = None
+        self.pilot({"state": False}); self.done = None
 
 
 def wiz_can_control(ip):

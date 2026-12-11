@@ -690,11 +690,19 @@ function placeTxt(d) {
   if (p.kind === 'frame') { const s = LAY.screens.find((x) => x.name === p.screen); return `Autour de ${s ? s.label.toLowerCase().replace('écran', 'l\'écran') : 'l\'écran'}`; }
   return 'Posé sur le plan';
 }
+function onTxt(d) {
+  if (!d.on) return 'Éteint';
+  if (!d.hours) return d.n + ' LED';
+  return d.dark_now ? `Éteint jusqu'à ${d.hours.from}` : `Allumé jusqu'à ${d.hours.to}`;
+}
 function drawDevList() {
   if (!LAY) return;
   if (!LAY.devices.length) { $('#devlist').innerHTML = `<div class="empty"><i class="ic" data-i="plugs-connected"></i><h4>Aucun appareil trouvé</h4><p>${esc(S && S.openrgb || '')}. Branche tes appareils puis clique sur Rechercher.</p></div>`; paintIcons($('#devlist')); return; }
   $('#devlist').innerHTML = LAY.devices.map((d) => `<div class="rowi" role="option" tabindex="0" aria-selected="${SEL === d.key}" data-k="${esc(d.key)}"><span class="bigic"><i class="ic" data-i="${TYPE_IC[d.type] || 'lightbulb'}"></i></span>
-    <div class="t"><b>${esc(devLabel(d))}</b><span>${esc(TYPE_FR[d.type] || 'Appareil')} · ${d.n} LED · ${esc(ROLE_TXT[d.role])} · ${esc(placeTxt(d))}</span></div><span class="dot2" data-avg="${esc(d.key)}"></span></div>`).join('');
+    <div class="t"><b>${esc(devLabel(d))}</b><span>${esc(TYPE_FR[d.type] || 'Appareil')} · ${esc(onTxt(d))} · ${esc(ROLE_TXT[d.role])} · ${esc(placeTxt(d))}</span></div><span class="dot2" data-avg="${esc(d.key)}"></span>
+    <button class="tog" role="switch" data-on="${esc(d.key)}" aria-checked="${d.on}" aria-label="Allumer ${esc(devLabel(d))}"></button></div>`).join('');
+  $$('#devlist [data-on]').forEach((t) => (t.onclick = async (e) => { e.stopPropagation(); const on = t.getAttribute('aria-checked') !== 'true'; t.setAttribute('aria-checked', on);
+    try { await api('/device/set', { key: t.dataset.on, on }); await loadLayout(true); } catch (er) { t.setAttribute('aria-checked', !on); toast(er.message, true); } }));
   $$('#devlist .rowi').forEach((r) => { r.onclick = () => selectDev(r.dataset.k); r.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.click(); } }; });
   paintIcons($('#devlist'));
 }
@@ -731,6 +739,9 @@ function drawDevPanel() {
   }
   $('#devpanel').innerHTML = `<h3>${esc(devLabel(d))}</h3><div class="list">
     <div class="kv"><span>Nom<small>Aussi utilisable dans les effets</small></span><div class="line"><input class="field" id="dalias" maxlength="40" placeholder="${esc(d.name)}" value="${esc(d.alias)}" style="flex:1"><button class="btn soft sm" id="ident"><i class="ic" data-i="eye"></i>Identifier</button></div></div>
+    <div class="kv"><span>Allumé<small>${d.on && d.hours && d.dark_now ? `Éteint en ce moment : il s'allume à ${d.hours.from}` : 'Éteins-le sans toucher à ses autres réglages'}</small></span><button class="tog" role="switch" id="don" aria-checked="${d.on}" aria-label="Allumer l'appareil"></button></div>
+    <div class="kv"><span>Seulement à certaines heures<small>Par exemple le soir : de 20:00 à 07:00</small></span><div class="line">${d.hours ? `<input type="time" class="field num" id="hfrom" value="${esc(d.hours.from)}" aria-label="Allumé à partir de"><span>à</span><input type="time" class="field num" id="hto" value="${esc(d.hours.to)}" aria-label="Éteint à partir de">` : ''}<button class="tog" role="switch" id="dhours" aria-checked="${!!d.hours}" aria-label="Seulement à certaines heures"></button></div></div>
+    <div class="kv"><span>Notifications quand il est éteint<small>Il s'allume quand même pour les notifications et les effets</small></span><button class="tog" role="switch" id="dnotif" aria-checked="${d.notifs_when_off}" aria-label="S'allumer pour les notifications quand il est éteint"></button></div>
     <div class="kv"><span>Rôle</span><div class="seg sm" role="group" aria-label="Rôle">${ROLES.map(([r, l]) => `<button data-role="${r}" aria-pressed="${d.role === r}">${l}</button>`).join('')}</div></div>
     ${d.role === 'color' ? `<div class="kv"><span>Sa couleur</span><input type="color" id="dcol" value="#${esc(d.color)}" aria-label="Couleur de l'appareil"></div>` : ''}
     <div class="slider"><label for="dbright">Luminosité<small>En plus de la luminosité générale</small></label><input type="range" id="dbright" min="0" max="100" step="1" value="${d.brightness}"><output class="num">${d.brightness} %</output></div>
@@ -744,6 +755,10 @@ function drawDevPanel() {
   $('#dalias', P).onchange = (e) => saveDev({ alias: e.target.value.trim() }, 'Nom enregistré.');
   $('#ident', P).onclick = () => api('/device/identify?key=' + encodeURIComponent(d.key)).catch((e) => toast(e.message, true));
   $$('[data-role]', P).forEach((b) => (b.onclick = () => saveDev({ role: b.dataset.role })));
+  $('#don', P).onclick = () => saveDev({ on: !d.on });
+  $('#dnotif', P).onclick = () => saveDev({ notifs_when_off: !d.notifs_when_off });
+  $('#dhours', P).onclick = () => saveDev({ hours: d.hours ? null : { from: '20:00', to: '07:00' } });
+  if (d.hours) [$('#hfrom', P), $('#hto', P)].forEach((x) => (x.onchange = () => { const f = $('#hfrom', P).value, t = $('#hto', P).value; if (f && t) saveDev({ hours: { from: f, to: t } }, 'Horaires enregistrés.'); }));
   if ($('#dcol', P)) $('#dcol', P).onchange = (e) => saveDev({ color: e.target.value.slice(1) });
   const db = $('#dbright', P); fillRange(db); db.oninput = () => { fillRange(db); db.nextElementSibling.textContent = db.value + ' %'; sendDevBright(d.key, db.value); };
   $$('[data-kind]', P).forEach((b) => (b.onclick = () => { const k = b.dataset.kind; if (k === kind) return;

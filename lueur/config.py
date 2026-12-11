@@ -42,7 +42,10 @@ DEFAULT = {
 
 # reglages d'un appareil (cle = identifiant stable de l'appareil)
 DEVICE_DEFAULT = {"name": "", "alias": "", "role": "sync", "color": "ff6b45", "brightness": 100,
-                  "max_fps": None, "place": None, "off_with_pc": True}
+                  "max_fps": None, "place": None, "off_with_pc": True,
+                  "on": True,                  # interrupteur de l'appareil
+                  "hours": None,               # {"from": "20:00", "to": "07:00"} : allume seulement a ces heures
+                  "notifs_when_off": True}     # eteint, il s'allume quand meme pour les notifications et les effets
 
 
 def deep_merge(a, b):

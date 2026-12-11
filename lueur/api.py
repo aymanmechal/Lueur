@@ -126,6 +126,16 @@ def act(H, path, q, body):
             if g('color') is not None: kw['color'] = to_hex(parse_color(g('color')))
             if g('brightness') is not None: kw['brightness'] = max(0, min(100, int(num('brightness'))))
             if g('off_with_pc') is not None: kw['off_with_pc'] = truthy(g('off_with_pc'))
+            if g('on') is not None: kw['on'] = truthy(g('on'))
+            if g('notifs_when_off') is not None: kw['notifs_when_off'] = truthy(g('notifs_when_off'))
+            if 'hours' in body or g('hours') is not None:
+                hr = body.get('hours') if 'hours' in body else g('hours')
+                if hr in (None, '', 'none'): kw['hours'] = None
+                else:
+                    hr = {"from": str(hr.get('from', '')), "to": str(hr.get('to', ''))} if isinstance(hr, dict) else None
+                    if not hr or not all(re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', v) for v in hr.values()):
+                        raise ValueError('heures : {"from": "20:00", "to": "07:00"}')
+                    kw['hours'] = hr
             if g('max_fps') is not None: kw['max_fps'] = max(1, min(60, int(num('max_fps')))) if g('max_fps') not in ('', 'auto') else None
             if 'place' in body or g('place') is not None:
                 pl = body['place'] if 'place' in body else g('place')
