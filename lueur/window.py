@@ -47,4 +47,10 @@ def open_window(tab=''):
     win = webview.create_window('Lueur', url, width=1180, height=860, min_size=(420, 560),
                                 background_color='#FBE2D3' if light else '#1C1512')
     win.events.shown += set_icon
+
+    def repaint():
+        # WebView2 reste parfois vide a l'ouverture jusqu'a ce que la fenetre change de taille : on la change d'un pixel
+        w, h = win.width, win.height
+        win.resize(w + 1, h); win.resize(w, h)
+    win.events.loaded += repaint
     webview.start(private_mode=False, storage_path=os.path.join(paths.DATA, 'webview'))
