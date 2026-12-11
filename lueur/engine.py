@@ -93,7 +93,7 @@ class Hub:
             self.bright[o:o + n] = max(0, min(100, float(c['brightness']))) / 100
             try: self.dcolor[o:o + n] = parse_color(c['color'])
             except ValueError: self.dcolor[o:o + n] = parse_color('ff6b45')
-            self.dev_fps.append(int(c['max_fps'] or default_fps(d.type)))
+            self.dev_fps.append(int(c['max_fps'] or default_fps(d.type, d.name)))
         # groupes d'echantillonnage par ecran (seulement les LED qui suivent l'ecran)
         L = self.lay; sync = self.role == 0
         self.groups = {}
@@ -342,7 +342,7 @@ class Hub:
             out.append({"key": d.key, "name": d.name, "type": d.type, "vendor": d.vendor, "n": d.n, "offset": o,
                         "alias": c['alias'], "role": c['role'], "color": c['color'], "brightness": c['brightness'],
                         "max_fps": self.dev_fps[di] if di < len(self.dev_fps) else None, "max_fps_set": c['max_fps'], "place": c['place'],
-                        "off_with_pc": c['off_with_pc'],
+                        "off_with_pc": c['off_with_pc'], "locked": getattr(d, 'locked', False),
                         "leds": np.round(L.pos[o:o + d.n]).astype(int).tolist() if L.placed[o:o + d.n].any() else []})
         return {"screens": [s.as_dict() for s in self.screens], "devices": out, "leds": L.n}
 

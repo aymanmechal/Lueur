@@ -305,7 +305,7 @@ select.field{padding-right:28px}
         <p>Lueur pilote les ampoules WiZ (Philips et autres) par ton réseau, sans câble. Une seule fois avant :</p>
         <ol style="padding-left:20px;display:flex;flex-direction:column;gap:6px">
           <li>Installe l'ampoule dans l'appli WiZ, sur la même box que ce PC, et laisse-la allumée.</li>
-          <li>Dans l'appli WiZ, ouvre Paramètres, puis Sécurité, et active « Autoriser la communication locale ».</li>
+          <li>Dans l'appli WiZ, ouvre Paramètres, puis Sécurité, et active « Autoriser la communication locale » et « Autoriser tous les contrôles ».</li>
         </ol>
         <div class="line"><button class="btn primary" id="wizfind"><i class="ic" data-i="wifi-high"></i>Chercher les ampoules</button></div>
         <div id="wizres"></div>
@@ -736,7 +736,8 @@ function drawDevPanel() {
     <div class="slider"><label for="dbright">Luminosité<small>En plus de la luminosité générale</small></label><input type="range" id="dbright" min="0" max="100" step="1" value="${d.brightness}"><output class="num">${d.brightness} %</output></div>
     <div class="kv"><span>Placement</span><div class="seg sm" role="group" aria-label="Placement"><button data-kind="frame" aria-pressed="${kind === 'frame'}">Autour d'un écran</button><button data-kind="spot" aria-pressed="${kind === 'spot'}">Posé sur le plan</button><button data-kind="none" aria-pressed="${kind === 'none'}">Pas placé</button></div></div>
     ${place}
-    ${d.vendor === 'WiZ' ? `<div class="kv"><span>Ampoule WiZ<small>Pilotée par ton réseau</small></span><div class="line"><button class="btn danger sm" id="wizrm"><i class="ic" data-i="trash"></i>Retirer l'ampoule</button></div></div>` : ''}
+    ${d.vendor === 'WiZ' ? `<div class="kv"><span>Ampoule WiZ<small>Pilotée par ton réseau</small></span><div class="line"><button class="btn danger sm" id="wizrm"><i class="ic" data-i="trash"></i>Retirer l'ampoule</button></div></div>
+    ${d.locked ? `<p class="help err">L'ampoule refuse les commandes de Lueur. Dans l'appli WiZ, ouvre Paramètres, puis Sécurité, et active « Autoriser tous les contrôles ». Elle suivra ton ambiance juste après.</p>` : ''}` : ''}
     <div class="kv"><span>Images par seconde<small>Moins = plus léger. Utile pour les appareils sans fil.</small></span><select class="field" id="dfps" style="max-width:160px">${['auto', 10, 20, 30, 60].map((v) => `<option value="${v}"${(v === 'auto' ? '' : v) == (d.max_fps_set ?? '') ? ' selected' : ''}>${v === 'auto' ? `Auto (${d.max_fps})` : v}</option>`).join('')}</select></div>
   </div>`;
   const P = $('#devpanel');
@@ -769,7 +770,7 @@ const sendSpread = debounce((key, v) => { const d = LAY.devices.find((x) => x.ke
 $('#wizopen').onclick = () => { const p = $('#wizpanel'); p.hidden = !p.hidden; if (!p.hidden) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 async function addWiz(body, btn) {
   btn.classList.add('loading');
-  try { await api('/wiz/add', body); toast('Ampoule ajoutée. Elle suit maintenant ton ambiance.'); $('#wizpanel').hidden = true; $('#wizres').innerHTML = ''; setTimeout(loadLayout, 800); }
+  try { const r = await api('/wiz/add', body); toast(r.locked ? r.message : 'Ampoule ajoutée. Elle suit maintenant ton ambiance.', r.locked); $('#wizpanel').hidden = true; $('#wizres').innerHTML = ''; setTimeout(loadLayout, 800); }
   catch (e) { toast(e.message, true); }
   btn.classList.remove('loading');
 }

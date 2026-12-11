@@ -14,8 +14,10 @@ SLOW_TYPES = {'mouse', 'keyboard', 'mousemat', 'headset', 'headset_stand', 'game
 MID_TYPES = {'motherboard', 'dram', 'gpu', 'cooler', 'case', 'storage'}
 
 
-def default_fps(t):
+def default_fps(t, name=''):
     if t == 'light': return 10        # ampoules en Wi-Fi : au-dela, elles ne suivent pas
+    # les bandes Robobloq mettent en file ce qu'elles ne suivent pas : a 60 images/s, elles prennent du retard
+    if name.startswith('Robobloq'): return 30
     return 20 if t in SLOW_TYPES else 30 if t in MID_TYPES else 60
 
 
@@ -146,10 +148,24 @@ class WizDev(Dev):
         self.name = name or f'Ampoule WiZ {mac[-4:].upper()}'
         self.type = 'light'; self.vendor = 'WiZ'; self.n = 1; self.zones = [(1, None)]; self.modes = []
         self.last = None; self.last_t = 0.0
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.locked = False       # l'ampoule refuse les commandes (reglage de securite de l'appli WiZ)
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.sock.setblocking(False)
 
     def pilot(self, params):
+        self.read_replies()
         self.sock.sendto(json.dumps({"method": "setPilot", "params": params}).encode(), (self.ip, WIZ_PORT))
+
+    def read_replies(self):
+        """Lit les reponses deja arrivees, sans attendre. Les ampoules recentes refusent les commandes non signees
+        (-32602 / -32605) tant que « Autoriser tous les controles » n'est pas active dans l'appli WiZ."""
+        while True:
+            try: data = self.sock.recv(4096)
+            except OSError: return
+            try: err = json.loads(data).get('error')
+            except ValueError: continue
+            locked = bool(err) and err.get('code') in (-32602, -32605)
+            if locked and not self.locked: log.warning('%s : commandes refusees par l\'ampoule (%s)', self.name, err)
+            self.locked = locked
 
     def write(self, arr):
         r, g, b = (int(v) for v in arr[0]); m = max(r, g, b)
@@ -162,6 +178,19 @@ class WizDev(Dev):
 
     def off(self):
         self.pilot({"state": False}); self.last = None
+
+
+def wiz_can_control(ip):
+    """Vrai si l'ampoule accepte les commandes. On renvoie son propre etat : rien ne change a l'ecran."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(1.0)
+        try:
+            s.sendto(b'{"method":"getPilot","params":{}}', (ip, WIZ_PORT))
+            state = bool(json.loads(s.recv(4096)).get('result', {}).get('state'))
+            s.sendto(json.dumps({"method": "setPilot", "params": {"state": state}}).encode(), (ip, WIZ_PORT))
+            return 'error' not in json.loads(s.recv(4096))
+        except (OSError, ValueError):
+            return True           # pas de reponse : on ne peut pas savoir, on ne bloque pas
 
 
 def local_ip():

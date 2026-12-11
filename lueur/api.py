@@ -7,7 +7,7 @@ import numpy as np
 from . import paths, system
 from .config import PROFILES_DEFAULT, PROFILE_KEYS
 from .effects import LAYER_TYPES, parse_color, to_hex, fx_list, fx_load, fx_save, fx_delete
-from .devices import wiz_find
+from .devices import wiz_can_control, wiz_find
 from .engine import ROLES
 from .layout import default_frame
 from .capture import find_video
@@ -18,8 +18,10 @@ STATIC = {'.html': 'text/html', '.woff2': 'font/woff2', '.json': 'application/js
 POST_ONLY = {'/quit', '/pc-components', '/update/install', '/open-data', '/effects/save', '/effects/delete',
              '/device/set', '/device/forget', '/settings', '/theme', '/tiktok/zone', '/tiktok/detect', '/capture/thumb',
              '/favorites', '/wiz/find', '/wiz/add', '/wiz/remove'}
+WIZ_LOCKED = ("Ampoule ajoutée, mais elle refuse les commandes de Lueur. Dans l'appli WiZ, ouvre Paramètres, "
+              "puis Sécurité, et active « Autoriser tous les contrôles ».")
 WIZ_HELP = ("Aucune ampoule n'a répondu. Vérifie qu'elle est allumée, sur la même box que le PC, et que "
-            "« Autoriser la communication locale » est activé dans l'appli WiZ (Paramètres, puis Sécurité).")
+            "« Autoriser la communication locale » et « Autoriser tous les contrôles » sont activés dans l'appli WiZ (Paramètres, puis Sécurité).")
 ALLOWED_ORIGINS = re.compile(r'^(null|https?://(127\.0\.0\.1|localhost)(:\d+)?)$')
 
 
@@ -57,11 +59,12 @@ def act(H, path, q, body):
             except ValueError: raise ValueError("Adresse IP invalide. Écris-la comme 192.168.1.20.")
             mac = next(iter(wiz_find(1.5, ip=ip)), None)
             if not mac: raise ValueError(WIZ_HELP)
+        locked = not wiz_can_control(ip)
         with H.lock:
             cfg['wiz'] = [b for b in cfg['wiz'] if b['mac'] != mac] + [{"mac": mac, "ip": ip, "name": ""}]
             cfg.save()
             H.pending.append(lambda: (H.bus.load_wiz(), H.rebuild()))
-            return 200, {"added": mac}
+            return 200, {"added": mac, "locked": locked, "message": WIZ_LOCKED if locked else ''}
     with H.lock:
         if path == '/mode':
             m = g('name') or g('m')

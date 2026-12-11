@@ -168,7 +168,7 @@ L'image reste affichée 500 ms après le dernier paquet, puis l'ambiance revient
 | `GET /devices/rescan` | Cherche les appareils branchés depuis. |
 | `POST /device/set` | `{"key": "...", "role": "sync\|color\|effects\|off", "alias": "...", "color": "...", "brightness": 0-100, "place": {...}, "off_with_pc": true}` |
 | `POST /wiz/find` | Cherche les ampoules WiZ du réseau local : `{"bulbs": [{"mac", "ip", "added"}]}`. |
-| `POST /wiz/add` | `{"mac": "...", "ip": "..."}` (après une recherche) ou `{"ip": "192.168.1.20"}` seul. |
+| `POST /wiz/add` | `{"mac": "...", "ip": "..."}` (après une recherche) ou `{"ip": "192.168.1.20"}` seul. Renvoie `locked: true` si l'ampoule refuse les commandes (« Autoriser tous les contrôles » dans l'appli WiZ). |
 | `POST /wiz/remove` | `{"key": "light\|WiZ\|<mac>"}` |
 | `POST /favorites` | `{"add": "ff6b45"}` ou `{"remove": "ff6b45"}` : couleurs favorites (dans `/status`, `favorite_colors`). |
 
