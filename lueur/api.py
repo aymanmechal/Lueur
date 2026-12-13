@@ -226,9 +226,14 @@ def act(H, path, q, body):
         elif path == '/notif/test':
             rule = cfg['notifications']['apps'].get(g('app')) or {"color": "ff6b45", "times": 2}
             H.notif_flash(rule); save = False
+        elif path == '/notif/from':
+            app = str(g('app') or '')[:120]
+            if not app: raise ValueError('app manquante')
+            c = g('color')
+            H.notif_from(app, str(g('label') or '')[:40], to_hex(parse_color(c)) if c else ''); save = False
         elif path == '/notif/seen':
-            seen = getattr(H, 'seen_apps', {})
-            return 200, {"apps": sorted(seen, key=lambda a: -seen[a])}
+            seen = H.seen_apps
+            return 200, {"apps": sorted(seen, key=lambda a: -seen[a]), "labels": H.seen_labels}
         # ---------- systeme ----------
         elif path == '/preview':
             o = np.clip(H.out, 0, 255).astype(np.uint8)

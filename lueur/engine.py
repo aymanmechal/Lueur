@@ -10,6 +10,9 @@ from .devices import Bus, default_fps
 from .effects import Effect, parse_color
 from .system import color_scheme
 
+# identifiants Windows d'AyBar (installe, lance depuis les sources)
+AYBAR_IDS = ('com.aymanmechal.aybar', 'AyBar')
+
 log = logging.getLogger('engine')
 ROLES = ('sync', 'color', 'effects', 'off')
 
@@ -65,6 +68,8 @@ class Hub:
         self.video_fs = False; self.video_exe = None
         self.pending = []                 # actions a faire dans le fil du moteur (OpenRGB n'est pas thread-safe)
         self.stats = {"fps": 0.0, "cpu": 0.0, "last_notif": None}
+        self.seen_apps = {}; self.seen_labels = {}   # applis qui ont deja notifie (liste « Ajouter une appli »)
+        self.notif_src = None; self.aybar_seen = 0.0
         self.running = True
         self.dark_t = 0.0
         self.asleep = False               # PC en veille ou qui s'eteint : plus rien n'est envoye
@@ -292,6 +297,45 @@ class Hub:
                 if fx.fade_out > 0 and fx.stop_t is None: fx.stop_t = now
                 elif fx.fade_out <= 0: self.effects.pop(ch, None)
 
+    # ---------------- notifications relayees par AyBar ----------------
+    # Les notifications montrees par AyBar (dont WhatsApp Web, ouvert dans AyBar) arrivent toutes sous l'identifiant
+    # d'AyBar. AyBar dit d'ou vient chacune (/notif/from) : sa couleur est celle de l'appli d'origine (regle de WhatsApp,
+    # par exemple), ou a defaut la couleur proposee par AyBar avec le rythme de la regle d'AyBar. Sans regle pour l'une
+    # ni pour l'autre, rien ne s'allume (comme avant). L'annonce et la notification arrivent a quelques ms d'ecart,
+    # dans un ordre ou dans l'autre : chacune attend l'autre 3 s au plus.
+    def aybar_rule(self, src):
+        apps = self.cfg['notifications']['apps']
+        base = next((apps[a] for a in AYBAR_IDS if a in apps), None)
+        if src:
+            if src['app'] in apps: return apps[src['app']]
+            if base and src.get('color'): return {**base, "color": src['color'], "label": src.get('label') or base.get('label')}
+        return base
+
+    def aybar_show(self, src):
+        rule = self.aybar_rule(src)
+        if rule:
+            with self.lock: self.notif_flash(rule)
+            self.stats['last_notif'] = rule.get('label', 'AyBar')
+
+    def aybar_notif(self):
+        """Notification d'AyBar vue dans Windows."""
+        src = self.notif_src
+        if src and time.time() - src['t'] < 3:
+            self.notif_src = None
+            return self.aybar_show(src)
+        self.aybar_seen = time.time()
+        self.aybar_show(None)
+
+    def notif_from(self, app, label='', color=''):
+        """AyBar annonce l'origine de sa notification (avant ou juste apres l'avoir montree)."""
+        src = {"app": app, "label": label, "color": color, "t": time.time()}
+        self.seen_apps[app] = src['t']
+        if label: self.seen_labels[app] = label
+        if time.time() - self.aybar_seen < 3:   # deja montree (en couleur d'AyBar ou eteinte) : la bonne couleur prend la place
+            self.aybar_seen = 0
+            return self.aybar_show(src)
+        self.notif_src = src
+
     def notif_flash(self, rule):
         times = int(rule.get('times', 2))
         if times <= 0: return
@@ -440,7 +484,10 @@ class Hub:
                         con.close()
                     for nid, app in rows:
                         last = max(last, nid)
-                        self.seen_apps = getattr(self, 'seen_apps', {}); self.seen_apps[app] = time.time()
+                        self.seen_apps[app] = time.time()
+                        if app in AYBAR_IDS:
+                            self.aybar_notif()
+                            continue
                         rule = nc['apps'].get(app)
                         if rule:
                             with self.lock: self.notif_flash(rule)

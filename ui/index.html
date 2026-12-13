@@ -343,7 +343,7 @@ select.field{padding-right:28px}
 
     <!-- NOTIFS -->
     <section class="view" id="v-notifs" hidden>
-      <div class="head"><div><h2>Notifications</h2><p>Les LED respirent dans la couleur de l'appli quand elle t'envoie une notification Windows.</p></div></div>
+      <div class="head"><div><h2>Notifications</h2><p>Les LED respirent dans la couleur de l'appli quand elle t'envoie une notification Windows. Les notifications passées par AyBar (WhatsApp ouvert dans AyBar, par exemple) prennent la couleur de leur appli d'origine.</p></div></div>
       <div class="list">
         <div class="rowi"><div class="t"><b>Réagir aux notifications</b><span>Les notifications que tu as coupées dans Windows ne font rien.</span></div>
         <button class="tog" role="switch" id="nen" aria-label="Réagir aux notifications"></button></div>
@@ -837,9 +837,12 @@ function drawNotifs() {
   $$('#nlist [data-test]').forEach((b) => (b.onclick = () => act(`/notif/test?app=${encodeURIComponent(b.dataset.test)}`)));
   $$('#nlist [data-rm]').forEach((b) => (b.onclick = () => act(`/notif/remove?app=${encodeURIComponent(b.dataset.rm)}`, undefined, 'Appli retirée.')));
 }
-async function loadSeen() { try { const { apps } = await api('/notif/seen'); const have = S ? Object.keys(S.notifications.apps) : [];
-  $('#nadd').innerHTML = `<option value="">${apps.length ? 'Ajouter une appli qui t\'a déjà notifié…' : 'Les applis apparaissent ici après leur première notification'}</option>` + apps.filter((a) => !have.includes(a)).map((a) => `<option value="${esc(a)}">${esc(appLabel(a))}</option>`).join(''); } catch (e) {} }
-$('#naddb').onclick = async () => { const a = $('#nadd').value; if (!a) return $('#nadd').focus(); await act(`/notif/set?app=${encodeURIComponent(a)}&label=${encodeURIComponent(appLabel(a))}&color=ff6b45`, undefined, 'Appli ajoutée.'); loadSeen(); };
+// noms donnés par AyBar pour ses propres sources (« AyBar · Foot ») ; les autres viennent de l'identifiant Windows
+let seenLabels = {};
+const seenLabel = (a) => seenLabels[a] || appLabel(a);
+async function loadSeen() { try { const { apps, labels } = await api('/notif/seen'); seenLabels = labels || {}; const have = S ? Object.keys(S.notifications.apps) : [];
+  $('#nadd').innerHTML = `<option value="">${apps.length ? 'Ajouter une appli qui t\'a déjà notifié…' : 'Les applis apparaissent ici après leur première notification'}</option>` + apps.filter((a) => !have.includes(a)).map((a) => `<option value="${esc(a)}">${esc(seenLabel(a))}</option>`).join(''); } catch (e) {} }
+$('#naddb').onclick = async () => { const a = $('#nadd').value; if (!a) return $('#nadd').focus(); await act(`/notif/set?app=${encodeURIComponent(a)}&label=${encodeURIComponent(seenLabel(a))}&color=ff6b45`, undefined, 'Appli ajoutée.'); loadSeen(); };
 $('#nen').onclick = () => act('/notif/enable?on=' + (S.notifications.enabled ? 0 : 1));
 
 /* ---------- IA / reglages ---------- */
