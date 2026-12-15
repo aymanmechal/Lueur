@@ -115,7 +115,8 @@ class Hub:
             self.bright[o:o + n] = max(0, min(100, float(c['brightness']))) / 100
             try: self.dcolor[o:o + n] = parse_color(c['color'])
             except ValueError: self.dcolor[o:o + n] = parse_color('ff6b45')
-            self.dev_fps.append(int(c['max_fps'] or default_fps(d.type, d.name)))
+            fps = int(c['max_fps'] or default_fps(d.type, d.name))
+            self.dev_fps.append(min(fps, 4) if d.vendor == 'WiZ' else fps)    # au-dela, l'ampoule prend du retard
         # groupes d'echantillonnage par ecran (seulement les LED qui suivent l'ecran)
         L = self.lay; sync = self.role == 0
         self.groups = {}
@@ -187,7 +188,7 @@ class Hub:
         else:
             if self.grab.cams: self.grab.release()
             if mode == 'static': scene[sync] = parse_color(self.cfg['static_color'])
-        col = self.role == 1
+        col = (self.role == 1) & (mode != 'off')          # « Eteint » eteint aussi les appareils a couleur fixe
         scene[col] = self.dcolor[col]
         scene[dark] = 0
         busy = False

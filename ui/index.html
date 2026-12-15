@@ -749,7 +749,7 @@ function drawDevPanel() {
     ${place}
     ${d.vendor === 'WiZ' ? `<div class="kv"><span>Ampoule WiZ<small>Pilotée par ton réseau</small></span><div class="line"><button class="btn danger sm" id="wizrm"><i class="ic" data-i="trash"></i>Retirer l'ampoule</button></div></div>
     ${d.locked ? `<p class="help err">L'ampoule refuse les commandes de Lueur. Dans l'appli WiZ, ouvre Paramètres, puis Sécurité, et active « Autoriser tous les contrôles ». Elle suivra ton ambiance juste après.</p>` : ''}` : ''}
-    <div class="kv"><span>Images par seconde<small>Moins = plus léger. Utile pour les appareils sans fil.</small></span><select class="field" id="dfps" style="max-width:160px">${['auto', 10, 20, 30, 60].map((v) => `<option value="${v}"${(v === 'auto' ? '' : v) == (d.max_fps_set ?? '') ? ' selected' : ''}>${v === 'auto' ? `Auto (${d.max_fps})` : v}</option>`).join('')}</select></div>
+    ${d.vendor === 'WiZ' ? '' : `<div class="kv"><span>Images par seconde<small>Moins = plus léger. Utile pour les appareils sans fil.</small></span><select class="field" id="dfps" style="max-width:160px">${['auto', 10, 20, 30, 60].map((v) => `<option value="${v}"${(v === 'auto' ? '' : v) == (d.max_fps_set ?? '') ? ' selected' : ''}>${v === 'auto' ? `Auto (${d.max_fps})` : v}</option>`).join('')}</select></div>`}
   </div>`;
   const P = $('#devpanel');
   $('#dalias', P).onchange = (e) => saveDev({ alias: e.target.value.trim() }, 'Nom enregistré.');
@@ -763,7 +763,7 @@ function drawDevPanel() {
   const db = $('#dbright', P); fillRange(db); db.oninput = () => { fillRange(db); db.nextElementSibling.textContent = db.value + ' %'; sendDevBright(d.key, db.value); };
   $$('[data-kind]', P).forEach((b) => (b.onclick = () => { const k = b.dataset.kind; if (k === kind) return;
     saveDev({ place: k === 'none' ? null : k === 'frame' ? 'auto-frame' : defaultSpot(d) }, k === 'spot' ? 'Posé sur le plan. Glisse-le à sa place.' : undefined); }));
-  $('#dfps', P).onchange = (e) => saveDev({ max_fps: e.target.value });
+  if ($('#dfps', P)) $('#dfps', P).onchange = (e) => saveDev({ max_fps: e.target.value });
   if ($('#wizrm', P)) $('#wizrm', P).onclick = async () => { try { await api('/wiz/remove', { key: d.key }); SEL = null; toast('Ampoule retirée.'); setTimeout(loadLayout, 800); } catch (e) { toast(e.message, true); } };
   if (kind === 'frame') {
     const build = (over = {}) => { const f = frameState(p); const dir = over.dir || f.dir, corner = over.corner || f.corner;

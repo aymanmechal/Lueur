@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Appareils RGB via OpenRGB : lancement du serveur OpenRGB, connexion, envoi des couleurs."""
-import ipaddress, json, os, socket, subprocess, time, logging
+import ipaddress, json, os, socket, subprocess, threading, time, logging
 import numpy as np
 from . import paths
 
@@ -271,6 +271,8 @@ class Bus:
         self.state = 'deconnecte'
         self.last_try = 0.0
         self.count_t = 0.0
+        self.wiz = []             # ampoules WiZ (gardees d'une connexion a l'autre)
+        self.finding = False
 
     def connect(self):
         from openrgb import OpenRGBClient
@@ -286,7 +288,8 @@ class Bus:
         self.client = OpenRGBClient(o['host'], o['port'], 'Lueur')
         ods = list(self.client.devices)
         self.devs = [Dev(od, k) for od, k in zip(ods, make_keys(ods))]
-        self.load_wiz(refresh=True)
+        self.load_wiz()
+        threading.Thread(target=self.find_moved_wiz, daemon=True).start()
         self.state = 'connecte'
         log.info('OpenRGB : %d appareils (%s)', len(self.devs), ', '.join(d.name for d in self.devs))
 
@@ -298,21 +301,34 @@ class Bus:
         self.client = None; self.devs = []
         self.state = 'deconnecte'
 
-    def load_wiz(self, refresh=False):
-        """Ajoute les ampoules WiZ enregistrees. refresh : retrouve leur adresse, que la box peut changer."""
-        bulbs = self.cfg['wiz']
-        if refresh and bulbs:
-            try: found = wiz_find(1.2)
-            except OSError: found = {}
-            moved = [b for b in bulbs if found.get(b['mac'], b['ip']) != b['ip']]
-            for b in moved: b['ip'] = found[b['mac']]
-            if moved: self.cfg.save()
-        self.devs = [d for d in self.devs if d.od is not None] + [WizDev(b['mac'], b['ip'], b.get('name', '')) for b in bulbs]
+    def load_wiz(self):
+        """Ajoute les ampoules WiZ enregistrees. Une ampoule deja connue garde son objet (et sa derniere couleur
+        confirmee) : une reconnexion a OpenRGB ne la fait pas repartir de zero."""
+        have = {d.mac: d for d in self.wiz}
+        self.wiz = [have.get(b['mac']) or WizDev(b['mac'], b['ip'], b.get('name', '')) for b in self.cfg['wiz']]
+        self.devs = [d for d in self.devs if d.od is not None] + self.wiz
+
+    def find_moved_wiz(self):
+        """Retrouve l'adresse des ampoules, que la box peut changer. En fond : la recherche prend plus d'une seconde
+        et bloquait le moteur (toutes les LED figees) a chaque reconnexion."""
+        if not self.cfg['wiz'] or self.finding: return
+        self.finding = True
+        try: found = wiz_find(1.2)
+        except OSError: found = {}
+        finally: self.finding = False
+        moved = False
+        for b in self.cfg['wiz']:
+            ip = found.get(b['mac'])
+            if ip and ip != b['ip']: b['ip'] = ip; moved = True
+        for d in self.wiz:
+            d.ip = found.get(d.mac, d.ip)
+        if moved: self.cfg.save()
 
     def changed(self):
-        """Le nombre d'appareils a-t-il change cote OpenRGB ? (verifie toutes les 5 s)"""
+        """Le nombre d'appareils a-t-il change cote OpenRGB ? (verifie toutes les 2 s : au demarrage du PC, OpenRGB
+        trouve les appareils un par un pendant parfois une minute)"""
         now = time.time()
-        if not self.client or now - self.count_t < 5: return False
+        if not self.client or now - self.count_t < 2: return False
         self.count_t = now
         self.client.comms.requestDeviceNum()
         return self.client.device_num != sum(d.od is not None for d in self.devs)
