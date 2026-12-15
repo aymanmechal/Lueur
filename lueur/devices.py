@@ -157,6 +157,8 @@ class WizDev(Dev):
         self.done = None          # derniere commande confirmee par l'ampoule
         self.wait = None          # (numero, commande, heure d'envoi) : derniere commande envoyee
         self.seq = 0
+        self.seen = time.time()   # derniere reponse de l'ampoule (on lui laisse le temps de repondre au debut)
+        self.ping_t = 0.0
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.sock.setblocking(False)
 
     def pilot(self, params, now=None):
@@ -172,6 +174,8 @@ class WizDev(Dev):
             except OSError: return
             try: msg = json.loads(data)
             except ValueError: continue
+            if not self.answering(time.time()): self.done = None    # elle revient (coupee a l'interrupteur) : on renvoie la couleur
+            self.seen = time.time()
             err = msg.get('error')
             locked = bool(err) and err.get('code') in (-32602, -32605)
             if locked and not self.locked: log.warning('%s : commandes refusees par l\'ampoule (%s)', self.name, err)
@@ -187,11 +191,23 @@ class WizDev(Dev):
         return {"state": True, "r": round(r * k), "g": round(g * k), "b": round(b * k), "dimming": max(10, round(m / 2.55))}
 
     def send(self, cols, now, max_fps):
-        self.read_replies()
+        self.keepalive(now)
         want = self.params(np.clip(cols, 0, 255))
         if want == self.done or now - self.last_t < 1.0 / max(max_fps, 1): return
         if self.wait and self.wait[1] == want and now - self.wait[2] < self.RESEND: return
         self.pilot(want, now); self.last_t = now
+
+    def keepalive(self, now):
+        """Lit les reponses ; si rien n'a circule depuis 5 s, demande son etat a l'ampoule pour savoir si elle repond."""
+        self.read_replies()
+        if now - max(self.seen, self.ping_t) > 5 and now - self.last_t > 5:
+            try: self.sock.sendto(b'{"method":"getPilot","params":{}}', (self.ip, WIZ_PORT))
+            except OSError: pass
+            self.ping_t = now
+
+    def answering(self, now):
+        """L'ampoule a-t-elle repondu recemment ? (eteinte a l'interrupteur, elle ne repond plus)"""
+        return now - self.seen < 15
 
     def off(self):
         self.pilot({"state": False}); self.done = None

@@ -45,7 +45,18 @@ DEVICE_DEFAULT = {"name": "", "alias": "", "role": "sync", "color": "ff6b45", "b
                   "max_fps": None, "place": None, "off_with_pc": True,
                   "on": True,                  # interrupteur de l'appareil
                   "hours": None,               # {"from": "20:00", "to": "07:00"} : allume seulement a ces heures
-                  "notifs_when_off": True}     # eteint, il s'allume quand meme pour les notifications et les effets
+                  "notifs_when_off": True,     # eteint, il s'allume quand meme pour les notifications et les effets
+                  "warmth": 0,                 # teinte du blanc : -100 (plus froid) a 100 (plus chaud)
+                  "speed": "normal"}           # reactivite a l'ecran : doux, normal ou vif
+
+SPEEDS = {"doux": 0.4, "normal": 1.0, "vif": 3.0}     # puissance appliquee au lissage du profil
+
+
+def warmth_gain(w):
+    """Gain rouge, vert, bleu pour corriger la teinte du blanc d'un appareil (beaucoup de bandes tirent sur le bleu)."""
+    t = max(-100, min(100, float(w or 0))) / 100
+    if t >= 0: return (1.0, 1 - 0.18 * t, 1 - 0.55 * t)
+    return (1 + 0.45 * t, 1 + 0.12 * t, 1.0)
 
 
 def deep_merge(a, b):

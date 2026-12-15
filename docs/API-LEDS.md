@@ -163,11 +163,12 @@ L'image reste affichée 500 ms après le dernier paquet, puis l'ambiance revient
 | `GET /hold?hex=..&anim=solid\|pulse\|charge&ms=0` | Couleur tenue (ms=0 : jusqu'à `/clear`). |
 | `GET /clear` | Coupe tous les effets et frames. |
 | `GET /preview` | Couleurs envoyées : `colors` (toutes les LED, 6 caractères hex chacune), `outer`, `inner` (bandes d'écran). |
-| `GET /layout` | Écrans, appareils (key, type, alias, n, offset, rôle, placement, positions des LED). |
-| `GET /device/identify?key=...` | Fait respirer un appareil en corail pour le reconnaître. |
+| `GET /layout` | Écrans, appareils (key, type, alias, n, offset, rôle, placement, positions des LED). `connected: false` : appareil déjà vu mais absent (`n` vaut 0), ou ampoule qui ne répond plus. |
+| `GET /device/identify?key=...` | Fait respirer un appareil en corail pour le reconnaître. `&white=1` : blanc fixe 4 s (pour comparer les blancs). |
 | `GET /devices/rescan` | Cherche les appareils branchés depuis. |
 | `GET /notif/from?app=..&label=..&color=..` | Pour une app qui montre des notifications pour d'autres (AyBar) : la notification Windows qu'elle montre maintenant vient de `app`. Elle respire avec la règle de `app`, sinon avec `color` et le rythme de la règle de l'app qui l'a montrée. `app` et `label` apparaissent dans « Ajouter une appli ». |
-| `POST /device/set` | `{"key": "...", "role": "sync\|color\|effects\|off", "alias": "...", "color": "...", "brightness": 0-100, "place": {...}, "off_with_pc": true, "on": true, "hours": {"from": "20:00", "to": "07:00"}, "notifs_when_off": true}`. `on` : interrupteur. `hours` (ou `null`) : allumé seulement à ces heures. `notifs_when_off` : éteint, il s'allume quand même pour les notifications et les effets. `/layout` donne aussi `dark_now`. |
+| `POST /device/forget` | `{"key": "..."}` : oublie un appareil absent (ses réglages sont effacés). |
+| `POST /device/set` | `{"key": "...", "role": "sync\|color\|effects\|off", "alias": "...", "color": "...", "brightness": 0-100, "place": {...}, "off_with_pc": true, "on": true, "hours": {"from": "20:00", "to": "07:00"}, "notifs_when_off": true, "warmth": 0, "speed": "normal"}`. `warmth` : teinte du blanc, de -100 (plus froid) à 100 (plus chaud). `speed` : réactivité à l'écran, `doux`, `normal` ou `vif`. `on` : interrupteur. `hours` (ou `null`) : allumé seulement à ces heures. `notifs_when_off` : éteint, il s'allume quand même pour les notifications et les effets. `/layout` donne aussi `dark_now`. |
 | `POST /wiz/find` | Cherche les ampoules WiZ du réseau local : `{"bulbs": [{"mac", "ip", "added"}]}`. |
 | `POST /wiz/add` | `{"mac": "...", "ip": "..."}` (après une recherche) ou `{"ip": "192.168.1.20"}` seul. Renvoie `locked: true` si l'ampoule refuse les commandes (« Autoriser tous les contrôles » dans l'appli WiZ). |
 | `POST /wiz/remove` | `{"key": "light\|WiZ\|<mac>"}` |

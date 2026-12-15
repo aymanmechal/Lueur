@@ -5,7 +5,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import numpy as np
 from . import paths, system
-from .config import PROFILES_DEFAULT, PROFILE_KEYS
+from .config import PROFILES_DEFAULT, PROFILE_KEYS, SPEEDS
 from .effects import LAYER_TYPES, parse_color, to_hex, fx_list, fx_load, fx_save, fx_delete
 from .devices import wiz_can_control, wiz_find
 from .engine import ROLES
@@ -127,6 +127,10 @@ def act(H, path, q, body):
             if g('brightness') is not None: kw['brightness'] = max(0, min(100, int(num('brightness'))))
             if g('off_with_pc') is not None: kw['off_with_pc'] = truthy(g('off_with_pc'))
             if g('on') is not None: kw['on'] = truthy(g('on'))
+            if g('speed') is not None:
+                if g('speed') not in SPEEDS: raise ValueError('speed : doux, normal ou vif')
+                kw['speed'] = g('speed')
+            if g('warmth') is not None: kw['warmth'] = max(-100, min(100, int(num('warmth'))))
             if g('notifs_when_off') is not None: kw['notifs_when_off'] = truthy(g('notifs_when_off'))
             if 'hours' in body or g('hours') is not None:
                 hr = body.get('hours') if 'hours' in body else g('hours')
@@ -164,7 +168,8 @@ def act(H, path, q, body):
         elif path == '/device/identify':
             key = g('key')
             H.play({"name": "identifier", "base": "black", "priority": 50, "device": key,
-                    "steps": [{"type": "pulse", "color": g('color', 'ff6b45'), "period": 500, "min": 0.05, "ms": 2000}]},
+                    "steps": [{"type": "solid", "color": "ffffff", "ms": 4000} if truthy(g('white', '')) else
+                              {"type": "pulse", "color": g('color', 'ff6b45'), "period": 500, "min": 0.05, "ms": 2000}]},
                    channel='identify', force=True); save = False
         elif path == '/devices/rescan':
             H.pending.append(H.bus.rescan)

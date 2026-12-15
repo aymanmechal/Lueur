@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Integration Windows : lancement au demarrage, composants du PC (droits admin), lancement des processus."""
-import json, os, sys, subprocess, tempfile, time, ctypes, winreg, logging
+import json, os, sys, subprocess, tempfile, threading, time, ctypes, winreg, logging
 from . import paths
 
 log = logging.getLogger('system')
@@ -125,3 +125,30 @@ def enable_pc_components():
     r = ctypes.windll.shell32.ShellExecuteW(None, 'runas', 'powershell.exe',
                                             f'-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{ps1}"', None, 0)
     return r > 32
+
+
+# logiciels RGB qui pilotent les memes LED : ils se battent avec Lueur (scintillement, LED qui ne suivent pas)
+RIVALS = {"icue.exe": "iCUE", "razer synapse 3.exe": "Razer Synapse", "razer synapse service.exe": "Razer Synapse",
+          "armourycrate.exe": "Armoury Crate", "lightingservice.exe": "Armoury Crate (Aura)", "mysticlight.exe": "Mystic Light",
+          "signalrgb.exe": "SignalRGB", "govee desktop.exe": "Govee Desktop", "lghub.exe": "G HUB",
+          "nzxt cam.exe": "NZXT CAM", "rgbfusion.exe": "RGB Fusion", "polychrome rgb.exe": "Polychrome RGB",
+          "steelseriesgg.exe": "SteelSeries GG", "dsx.exe": "DSX", "ds4windows.exe": "DS4Windows"}
+_rivals = {"t": 0.0, "names": []}
+
+
+def _scan_rivals():
+    try:
+        out = subprocess.run(['tasklist', '/fo', 'csv', '/nh'], capture_output=True, text=True, timeout=10,
+                             creationflags=0x08000000).stdout.lower()
+        _rivals["names"] = sorted({v for k, v in RIVALS.items() if f'"{k}"' in out})
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def rival_apps():
+    """Logiciels RGB concurrents lances. La liste est mise a jour en fond toutes les 60 s (tasklist prend
+    environ 100 ms : le moteur ne doit pas l'attendre)."""
+    if time.time() - _rivals["t"] >= 60:
+        _rivals["t"] = time.time()
+        threading.Thread(target=_scan_rivals, daemon=True).start()
+    return _rivals["names"]

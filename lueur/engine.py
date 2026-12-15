@@ -3,12 +3,12 @@
 import ctypes, logging, os, sqlite3, threading, time, traceback
 import numpy as np
 from . import VERSION
-from .config import Config, PROFILES_DEFAULT
+from .config import Config, PROFILES_DEFAULT, SPEEDS, warmth_gain
 from .layout import Layout, list_screens
 from .capture import Grabber, sample
 from .devices import Bus, default_fps
 from .effects import Effect, parse_color
-from .system import color_scheme
+from .system import color_scheme, rival_apps
 
 # identifiants Windows d'AyBar (installe, lance depuis les sources)
 AYBAR_IDS = ('com.aymanmechal.aybar', 'AyBar')
@@ -72,6 +72,7 @@ class Hub:
         self.notif_src = None; self.aybar_seen = 0.0
         self.running = True
         self.dark_t = 0.0
+        self.wake_t = 0.0
         self.asleep = False               # PC en veille ou qui s'eteint : plus rien n'est envoye
         self.updater = None
         self.rebuild()
@@ -104,7 +105,7 @@ class Hub:
         N = self.lay.n
         self.amb_state = np.zeros((N, 3), np.float32); self.amb_raw = np.zeros((N, 3), np.float32)
         self.out = np.zeros((N, 3), np.float32)
-        self.role = np.zeros(N, np.int8); self.bright = np.ones(N, np.float32); self.dcolor = np.zeros((N, 3), np.float32)
+        self.role = np.zeros(N, np.int8); self.gain = np.ones((N, 3), np.float32); self.speed = np.ones((N, 1), np.float32); self.dcolor = np.zeros((N, 3), np.float32)
         self.dev_fps = []
         self.notif_ok = np.ones(N, bool); self.dark = np.zeros(N, bool); self.dark_t = 0.0
         for di, d in enumerate(self.bus.devs):
@@ -112,7 +113,8 @@ class Hub:
             o, n = self.lay.offsets[di], d.n
             self.notif_ok[o:o + n] = c['notifs_when_off']
             self.role[o:o + n] = ROLES.index(c['role']) if c['role'] in ROLES else 0
-            self.bright[o:o + n] = max(0, min(100, float(c['brightness']))) / 100
+            self.speed[o:o + n] = SPEEDS.get(c['speed'], 1.0)
+            self.gain[o:o + n] = np.array(warmth_gain(c['warmth']), np.float32) * max(0, min(100, float(c['brightness'] or 0))) / 100
             try: self.dcolor[o:o + n] = parse_color(c['color'])
             except ValueError: self.dcolor[o:o + n] = parse_color('ff6b45')
             fps = int(c['max_fps'] or default_fps(d.type, d.name))
@@ -158,8 +160,8 @@ class Hub:
         if tgt is None or tgt.shape != self.amb_state.shape: return self.amb_state
         diff = np.abs(tgt - self.amb_state).mean()
         if not new and diff < 0.3: return self.amb_state
-        k = P['smoothing'] ** (30.0 / max(P['fps'], 1))
-        alpha = 1.0 - k if diff < 40 else min(1.0, 1.0 - k * 0.3)
+        k = P['smoothing'] ** (30.0 / max(P['fps'], 1) * self.speed)      # chaque appareil a sa reactivite
+        alpha = 1.0 - k if diff < 40 else 1.0 - k * 0.3
         self.amb_state = self.amb_state + (tgt - self.amb_state) * alpha
         return self.amb_state
 
@@ -182,7 +184,7 @@ class Hub:
         mode = self.cfg['mode']
         scene = np.zeros((N, 3), np.float32)
         sync = self.role == 0
-        if mode == 'ambilight' and self.groups:
+        if mode == 'ambilight' and self.groups and (sync & ~dark).any():    # personne ne suit l'ecran : pas de capture
             P = self.prof()
             scene[sync] = self.finish_amb(self.ambilight(P), P)[sync]
         else:
@@ -203,11 +205,13 @@ class Hub:
         if busy: scene[dark & ~self.notif_ok] = 0
         if mode == 'manual' and not busy and not col.any():
             return False
-        out = scene * (self.bright * (self.cfg['brightness'] / 100.0))[:, None]
+        out = scene * self.gain * (self.cfg['brightness'] / 100.0)
         self.out = out
         for di, d in enumerate(self.bus.devs):
             o = self.lay.offsets[di]
-            if self.role[o] == 3 if d.n else True: continue
+            if self.role[o] == 3 if d.n else True:
+                if hasattr(d, 'keepalive'): d.keepalive(now)       # « Lueur n'y touche pas » : on sait quand meme si elle repond
+                continue
             d.send(out[o:o + d.n], now, self.dev_fps[di])
         return True
 
@@ -275,7 +279,8 @@ class Hub:
 
     def power_up(self, why):
         """Sortie de veille, ou arret annule : on reconnecte tout (les appareils ont pu etre reinitialises)."""
-        if not self.asleep: return
+        if time.time() - self.wake_t < 5: return       # Windows annonce souvent la sortie de veille deux fois
+        self.wake_t = time.time()
         log.info('%s : on rallume', why)
 
         def on():
@@ -409,16 +414,27 @@ class Hub:
 
     # ---------------- etat ----------------
     def layout_info(self):
-        L = self.lay; out = []
+        L = self.lay; out = []; now = time.time()
+
+        def conf(key, c):
+            return {"alias": c['alias'], "role": c['role'], "color": c['color'], "brightness": c['brightness'],
+                    "max_fps_set": c['max_fps'], "place": c['place'], "off_with_pc": c['off_with_pc'],
+                    "on": c['on'], "hours": c['hours'], "notifs_when_off": c['notifs_when_off'], "warmth": c['warmth'], "speed": c['speed']}
         for di, d in enumerate(self.bus.devs):
             c = self.cfg.device(d.key); o = L.offsets[di]
-            out.append({"key": d.key, "name": d.name, "type": d.type, "vendor": d.vendor, "n": d.n, "offset": o,
-                        "alias": c['alias'], "role": c['role'], "color": c['color'], "brightness": c['brightness'],
-                        "max_fps": self.dev_fps[di] if di < len(self.dev_fps) else None, "max_fps_set": c['max_fps'], "place": c['place'],
-                        "off_with_pc": c['off_with_pc'], "locked": getattr(d, 'locked', False),
-                        "on": c['on'], "hours": c['hours'], "notifs_when_off": c['notifs_when_off'],
-                        "dark_now": bool(self.dark[o]) if d.n and o < len(self.dark) else not c['on'],
-                        "leds": np.round(L.pos[o:o + d.n]).astype(int).tolist() if L.placed[o:o + d.n].any() else []})
+            out.append(dict(conf(d.key, c), key=d.key, name=d.name, type=d.type, vendor=d.vendor, n=d.n, offset=o,
+                            connected=d.answering(now) if hasattr(d, 'answering') else True,
+                            max_fps=self.dev_fps[di] if di < len(self.dev_fps) else None, locked=getattr(d, 'locked', False),
+                            dark_now=bool(self.dark[o]) if d.n and o < len(self.dark) else not c['on'],
+                            leds=np.round(L.pos[o:o + d.n]).astype(int).tolist() if L.placed[o:o + d.n].any() else []))
+        # appareils deja vus mais absents (debranches, eteints, ou pas encore trouves par OpenRGB) : on les montre
+        here = {d.key for d in self.bus.devs}
+        for key in self.cfg['devices']:
+            if key in here or key.startswith('light|WiZ|'): continue
+            typ, _, rest = key.partition('|'); name = rest.rpartition('|')[0] or rest
+            c = self.cfg.device(key)
+            out.append(dict(conf(key, c), key=key, name=c['name'] or name, type=typ, vendor='', n=0, offset=None,
+                            connected=False, max_fps=None, locked=False, dark_now=not c['on'], leds=[]))
         return {"screens": [s.as_dict() for s in self.screens], "devices": out, "leds": L.n}
 
     def status(self):
@@ -431,7 +447,7 @@ class Hub:
                   profiles={k: dict(PROFILES_DEFAULT.get(k, {}), **v) for k, v in self.cfg['profiles'].items()},
                   black_threshold=self.cfg['ambilight']['black_threshold'],
                   source=self.cfg['ambilight']['source'], tiktok_zone=self.cfg['ambilight']['tiktok_zone'],
-                  theme=self.cfg['theme'], scheme=color_scheme(self.cfg['theme']),
+                  theme=self.cfg['theme'], scheme=color_scheme(self.cfg['theme']), rivals=rival_apps(),
                   playing=[{"channel": ch, "name": fx.name} for ch, fx in self.effects.items()],
                   streaming=self.frame is not None, notifications=self.cfg['notifications'],
                   autostart=bool(self.cfg['autostart']), power_off=bool(self.cfg['power_off']),

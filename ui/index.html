@@ -59,7 +59,7 @@ code{background:var(--sunk);padding:1px 6px;border-radius:var(--r-xs)}
 
 .main{min-width:0;overflow:auto;padding:var(--s-6) var(--s-6) var(--s-7)}
 .view{min-width:0;max-width:760px;margin:0 auto}
-.view[hidden]{display:none}
+.view[hidden],[hidden]{display:none!important}
 .head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s-3);margin-bottom:var(--s-5)}
 .head h2{font-size:var(--title-lg)}
 .head p{color:var(--muted);font-size:var(--text-sm);margin-top:6px;max-width:52ch}
@@ -192,6 +192,13 @@ select.field{padding-right:28px}
 .ledd{stroke:color-mix(in srgb,var(--ink) 18%,transparent);stroke-width:1}
 .frame-hit{fill:none;stroke:transparent;stroke-width:26;cursor:pointer}
 .frame-hit.sel{stroke:color-mix(in srgb,var(--accent) 30%,transparent)}
+.devs .rowi.gone .t b,.devs .rowi.gone .bigic{opacity:.55}
+.devs .rowi[aria-selected=true]{border-bottom:0}
+.devs #devpanel{border-bottom:1px solid var(--line);padding:0 0 var(--s-4)}
+.devs #devpanel:last-child{border-bottom:0}
+.devs #devpanel>h3{display:none}
+.devs #devpanel>.list{background:color-mix(in srgb,var(--ink) 4%,transparent);padding:0 var(--s-4)}
+.lhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);flex-wrap:wrap}
 .devs .rowi{cursor:pointer}
 .devs .rowi[aria-selected=true] .t b{color:var(--accent-ink)}
 .devs .rowi:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r-ctl)}
@@ -300,6 +307,7 @@ select.field{padding-right:28px}
         <div><h2>Appareils</h2><p>Pose chaque appareil là où il est vraiment. Il prendra la couleur du bord d'écran le plus proche.</p></div>
         <div class="line"><button class="btn quiet" id="zfit"><i class="ic" data-i="frame-corners"></i>Recentrer</button><button class="btn soft" id="wizopen"><i class="ic" data-i="lightbulb"></i>Ajouter une ampoule</button><button class="btn soft" id="rescan"><i class="ic" data-i="magnifying-glass"></i>Rechercher</button></div>
       </div>
+      <div class="panel" id="rivals" style="margin-bottom:var(--s-5)" hidden></div>
       <div class="panel" id="wizpanel" style="margin-bottom:var(--s-5)" hidden>
         <h4 style="font-size:18px">Ajouter une ampoule WiZ</h4>
         <p>Lueur pilote les ampoules WiZ (Philips et autres) par ton réseau, sans câble. Une seule fois avant :</p>
@@ -316,7 +324,7 @@ select.field{padding-right:28px}
         <svg id="plan" aria-label="Plan de ton bureau, vu de face"></svg>
         <p class="hint" id="planhint">Glisse un appareil pour le déplacer, le coin corail change sa taille. Glisse le fond pour te déplacer, molette pour zoomer.</p>
       </div>
-      <h3>Tes appareils</h3>
+      <div class="lhead"><h3>Tes appareils</h3><div class="line"><button class="btn quiet sm" id="allon"><i class="ic" data-i="lightbulb"></i>Tout allumer</button><button class="btn quiet sm" id="alloff"><i class="ic" data-i="power"></i>Tout éteindre</button></div></div>
       <div class="list devs" id="devlist" role="listbox" aria-label="Appareils"></div>
       <div id="devpanel"></div>
     </section>
@@ -506,6 +514,8 @@ async function preview() {
 /* ---------- rendu general ---------- */
 function render() {
   if (!S) return;
+  const rv = S.rivals || [], rb = $('#rivals'); rb.hidden = !rv.length;
+  if (rv.length) rb.innerHTML = `<h4 style="font-size:16px"><i class="ic" data-i="warning"></i> ${esc(rv.join(', '))} tourne aussi</h4><p>Ce logiciel pilote les mêmes LED que Lueur : elles peuvent clignoter ou ne plus suivre. Ferme-le, ou désactive son éclairage, et retire-le du démarrage de Windows.</p>`, paintIcons(rb);
   $('#conn').innerHTML = S.connected ? `<span class="dot"></span>${S.devices} appareil${S.devices > 1 ? 's' : ''} · ${S.leds} LED` : `<span class="dot off"></span>${esc(S.openrgb || 'OpenRGB ne répond pas')}`;
   $('#cpu').textContent = `Processeur : ${String(S.cpu).replace('.', ',')} %`;
   $$('.seg [data-m]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === S.mode));
@@ -691,6 +701,7 @@ function placeTxt(d) {
   return 'Posé sur le plan';
 }
 function onTxt(d) {
+  if (!d.connected) return d.vendor === 'WiZ' ? 'Ne répond pas' : 'Pas trouvé';
   if (!d.on) return 'Éteint';
   if (!d.hours) return d.n + ' LED';
   return d.dark_now ? `Éteint jusqu'à ${d.hours.from}` : `Allumé jusqu'à ${d.hours.to}`;
@@ -698,15 +709,21 @@ function onTxt(d) {
 function drawDevList() {
   if (!LAY) return;
   if (!LAY.devices.length) { $('#devlist').innerHTML = `<div class="empty"><i class="ic" data-i="plugs-connected"></i><h4>Aucun appareil trouvé</h4><p>${esc(S && S.openrgb || '')}. Branche tes appareils puis clique sur Rechercher.</p></div>`; paintIcons($('#devlist')); return; }
-  $('#devlist').innerHTML = LAY.devices.map((d) => `<div class="rowi" role="option" tabindex="0" aria-selected="${SEL === d.key}" data-k="${esc(d.key)}"><span class="bigic"><i class="ic" data-i="${TYPE_IC[d.type] || 'lightbulb'}"></i></span>
-    <div class="t"><b>${esc(devLabel(d))}</b><span>${esc(TYPE_FR[d.type] || 'Appareil')} · ${esc(onTxt(d))} · ${esc(ROLE_TXT[d.role])} · ${esc(placeTxt(d))}</span></div><span class="dot2" data-avg="${esc(d.key)}"></span>
+  $('#devlist').after($('#devpanel'));
+  $('#devlist').innerHTML = LAY.devices.map((d) => `<div class="rowi${d.connected ? '' : ' gone'}" role="option" tabindex="0" aria-selected="${SEL === d.key}" data-k="${esc(d.key)}"><span class="bigic"><i class="ic" data-i="${TYPE_IC[d.type] || 'lightbulb'}"></i></span>
+    <div class="t"><b>${esc(devLabel(d))}</b><span>${esc(TYPE_FR[d.type] || 'Appareil')} · ${esc(onTxt(d))}${d.connected ? ` · ${esc(ROLE_TXT[d.role])} · ${esc(placeTxt(d))}` : ''}</span></div>${d.connected ? `<span class="dot2" data-avg="${esc(d.key)}"></span>` : ''}
     <button class="tog" role="switch" data-on="${esc(d.key)}" aria-checked="${d.on}" aria-label="Allumer ${esc(devLabel(d))}"></button></div>`).join('');
   $$('#devlist [data-on]').forEach((t) => (t.onclick = async (e) => { e.stopPropagation(); const on = t.getAttribute('aria-checked') !== 'true'; t.setAttribute('aria-checked', on);
     try { await api('/device/set', { key: t.dataset.on, on }); await loadLayout(true); } catch (er) { t.setAttribute('aria-checked', !on); toast(er.message, true); } }));
   $$('#devlist .rowi').forEach((r) => { r.onclick = () => selectDev(r.dataset.k); r.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.click(); } }; });
+  const row = $$('#devlist .rowi').find((r) => r.dataset.k === SEL); if (row) row.after($('#devpanel'));
   paintIcons($('#devlist'));
 }
 function selectDev(k) { SEL = SEL === k ? null : k; drawPlan(); drawDevList(); drawDevPanel(); if (SEL) $('#devpanel').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+async function allOn(on) {
+  try { for (const d of LAY.devices) if (d.on !== on) await api('/device/set', { key: d.key, on }); await loadLayout(true); toast(on ? 'Tout est allumé.' : 'Tout est éteint.'); } catch (e) { toast(e.message, true); }
+}
+$('#allon').onclick = () => allOn(true); $('#alloff').onclick = () => allOn(false);
 function frameState(p) {
   const segs = (p && p.segments) || []; const dir = (p && p.dir) === 'ccw' ? 'ccw' : 'cw';
   const first = segs[0] ? segs[0][0] : 'left'; let corner = 'BL';
@@ -737,6 +754,20 @@ function drawDevPanel() {
   } else if (kind === 'spot') {
     place = `<div class="slider"><label for="spread">Zone d'écran lue<small>Largeur du bord qu'il suit</small></label><input type="range" id="spread" min=".05" max="1" step=".05" value="${p.spread ?? .25}"><output class="num">${Math.round((p.spread ?? .25) * 100)} %</output></div>`;
   }
+  if (!d.connected) {
+    $('#devpanel').innerHTML = `<h3>${esc(devLabel(d))}</h3><div class="list">
+      <p class="help" style="padding:12px 2px 0">${d.vendor === 'WiZ' ? "L'ampoule ne répond pas. Vérifie qu'elle est allumée à l'interrupteur et sur la même box que le PC. Lueur la reprend dès qu'elle répond." : "OpenRGB ne trouve pas cet appareil en ce moment. Vérifie qu'il est branché (ou allumé, s'il est sans fil), puis clique sur Rechercher. Tes réglages sont gardés."}</p>
+      <div class="kv"><span>Nom</span><input class="field" id="dalias" maxlength="40" placeholder="${esc(d.name)}" value="${esc(d.alias)}"></div>
+      <div class="kv"><span>Allumé</span><button class="tog" role="switch" id="don" aria-checked="${d.on}" aria-label="Allumer l'appareil"></button></div>
+      ${d.vendor === 'WiZ' ? '' : `<div class="kv"><span>Tu ne l'utilises plus ?<small>Il disparaît de la liste. S'il revient, il repart des réglages de base.</small></span><div class="line"><button class="btn danger sm" id="forget"><i class="ic" data-i="trash"></i>Oublier cet appareil</button></div></div>`}
+    </div>`;
+    const P = $('#devpanel');
+    $('#dalias', P).onchange = (e) => saveDev({ alias: e.target.value.trim() }, 'Nom enregistré.');
+    $('#don', P).onclick = () => saveDev({ on: !d.on });
+    if ($('#forget', P)) $('#forget', P).onclick = async () => { try { await api('/device/forget', { key: d.key }); SEL = null; toast('Appareil oublié.'); await loadLayout(true); } catch (e) { toast(e.message, true); } };
+    paintIcons(P); return;
+  }
+  const wtxt = (w) => (+w === 0 ? 'Neutre' : +w > 0 ? `Plus chaud (${w})` : `Plus froid (${-w})`);
   $('#devpanel').innerHTML = `<h3>${esc(devLabel(d))}</h3><div class="list">
     <div class="kv"><span>Nom<small>Aussi utilisable dans les effets</small></span><div class="line"><input class="field" id="dalias" maxlength="40" placeholder="${esc(d.name)}" value="${esc(d.alias)}" style="flex:1"><button class="btn soft sm" id="ident"><i class="ic" data-i="eye"></i>Identifier</button></div></div>
     <div class="kv"><span>Allumé<small>${d.on && d.hours && d.dark_now ? `Éteint en ce moment : il s'allume à ${d.hours.from}` : 'Éteins-le sans toucher à ses autres réglages'}</small></span><button class="tog" role="switch" id="don" aria-checked="${d.on}" aria-label="Allumer l'appareil"></button></div>
@@ -745,6 +776,9 @@ function drawDevPanel() {
     <div class="kv"><span>Rôle</span><div class="seg sm" role="group" aria-label="Rôle">${ROLES.map(([r, l]) => `<button data-role="${r}" aria-pressed="${d.role === r}">${l}</button>`).join('')}</div></div>
     ${d.role === 'color' ? `<div class="kv"><span>Sa couleur</span><input type="color" id="dcol" value="#${esc(d.color)}" aria-label="Couleur de l'appareil"></div>` : ''}
     <div class="slider"><label for="dbright">Luminosité<small>En plus de la luminosité générale</small></label><input type="range" id="dbright" min="0" max="100" step="1" value="${d.brightness}"><output class="num">${d.brightness} %</output></div>
+    ${d.role === 'sync' ? `<div class="kv"><span>Réactivité<small>Doux : suit l'écran calmement. Vif : réagit tout de suite.</small></span><div class="seg sm" role="group" aria-label="Réactivité">${[['doux', 'Doux'], ['normal', 'Normal'], ['vif', 'Vif']].map(([v, l]) => `<button data-speed="${v}" aria-pressed="${(d.speed || 'normal') === v}">${l}</button>`).join('')}</div></div>` : ''}
+    <div class="slider"><label for="dwarm">Teinte du blanc<small>Si son blanc tire sur le bleu ou le jaune</small></label><input type="range" id="dwarm" min="-100" max="100" step="5" value="${d.warmth || 0}"><output class="num">${wtxt(d.warmth || 0)}</output></div>
+    <div class="kv"><span>Comparer les blancs<small>Il s'allume en blanc 4 secondes</small></span><div class="line"><button class="btn soft sm" id="dwhite"><i class="ic" data-i="sun"></i>Afficher du blanc</button></div></div>
     <div class="kv"><span>Placement</span><div class="seg sm" role="group" aria-label="Placement"><button data-kind="frame" aria-pressed="${kind === 'frame'}">Autour d'un écran</button><button data-kind="spot" aria-pressed="${kind === 'spot'}">Posé sur le plan</button><button data-kind="none" aria-pressed="${kind === 'none'}">Pas placé</button></div></div>
     ${place}
     ${d.vendor === 'WiZ' ? `<div class="kv"><span>Ampoule WiZ<small>Pilotée par ton réseau</small></span><div class="line"><button class="btn danger sm" id="wizrm"><i class="ic" data-i="trash"></i>Retirer l'ampoule</button></div></div>
@@ -760,6 +794,9 @@ function drawDevPanel() {
   $('#dhours', P).onclick = () => saveDev({ hours: d.hours ? null : { from: '20:00', to: '07:00' } });
   if (d.hours) [$('#hfrom', P), $('#hto', P)].forEach((x) => (x.onchange = () => { const f = $('#hfrom', P).value, t = $('#hto', P).value; if (f && t) saveDev({ hours: { from: f, to: t } }, 'Horaires enregistrés.'); }));
   if ($('#dcol', P)) $('#dcol', P).onchange = (e) => saveDev({ color: e.target.value.slice(1) });
+  $$('[data-speed]', P).forEach((b) => (b.onclick = () => saveDev({ speed: b.dataset.speed })));
+  const dw = $('#dwarm', P); fillRange(dw); dw.oninput = () => { fillRange(dw); dw.nextElementSibling.textContent = wtxt(dw.value); sendDevWarm(d.key, dw.value); };
+  $('#dwhite', P).onclick = () => api('/device/identify?white=1&key=' + encodeURIComponent(d.key)).catch((e) => toast(e.message, true));
   const db = $('#dbright', P); fillRange(db); db.oninput = () => { fillRange(db); db.nextElementSibling.textContent = db.value + ' %'; sendDevBright(d.key, db.value); };
   $$('[data-kind]', P).forEach((b) => (b.onclick = () => { const k = b.dataset.kind; if (k === kind) return;
     saveDev({ place: k === 'none' ? null : k === 'frame' ? 'auto-frame' : defaultSpot(d) }, k === 'spot' ? 'Posé sur le plan. Glisse-le à sa place.' : undefined); }));
@@ -779,6 +816,7 @@ function drawDevPanel() {
   if (kind === 'spot') { const sp = $('#spread', P); fillRange(sp); sp.oninput = () => { fillRange(sp); sp.nextElementSibling.textContent = Math.round(sp.value * 100) + ' %'; sendSpread(d.key, +sp.value); }; }
   paintIcons(P);
 }
+const sendDevWarm = debounce((key, v) => api('/device/set', { key, warmth: +v }).catch((e) => toast(e.message, true)), 120);
 const sendDevBright = debounce((key, v) => api('/device/set', { key, brightness: +v }).catch((e) => toast(e.message, true)), 120);
 const sendSpread = debounce((key, v) => { const d = LAY.devices.find((x) => x.key === key); api('/device/set', { key, place: { ...d.place, spread: v } }).then(() => loadLayout(true)).catch((e) => toast(e.message, true)); }, 150);
 /* ---------- appareils : ampoules WiZ ---------- */
