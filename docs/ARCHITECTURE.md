@@ -32,8 +32,8 @@ OpenRGB (livre dans `openrgb\`) tourne a cote en serveur sans interface (`--serv
 
 `engine.Hub.run` (fil `engine`) : pour chaque appareil selon son role
 (`sync` = ambilight, `color` = couleur fixe, `effects` = effets seulement, `off`) :
-capture -> echantillons des zones du plan -> lissage / saturation / gamma -> effets par-dessus
-(priorites, canaux) -> luminosite -> `Dev.send` (limite fps). OpenRGB n'est pas thread-safe : toute action
+capture -> echantillons des zones du plan -> lissage / saturation / gamma -> luminosite -> effets par-dessus
+(priorites, canaux ; a la luminosite de l'utilisateur, ou a 100 % avec `full`) -> `Dev.send` (limite fps). OpenRGB n'est pas thread-safe : toute action
 venant de l'API passe par `Hub.pending`, executee dans le fil du moteur.
 
 ## Donnees

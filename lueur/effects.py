@@ -135,12 +135,12 @@ class Layer:
             C = interp_colors(self.colors, heat, False); M = 0.35 + 0.65 * heat
         return C, M
 
-    def apply(self, out, tl, d):
+    def apply(self, out, tl, d, level):
         C, M = self.shape(tl, d)
         m = (M * self.mask * self.opacity)[:, None]
-        if self.blend == 'add': return out + C * m
         if self.blend == 'multiply': return out * (1 - m) + out * (C / 255.0) * m
-        return out * (1 - m) + C * m
+        if self.blend == 'add': return out + C * level * m
+        return out * (1 - m) + C * level * m
 
 
 class Effect:
@@ -153,6 +153,7 @@ class Effect:
         self.priority = int(spec.get('priority', 0))
         self.base = spec.get('base', 'scene')
         if self.base not in ('scene', 'black', 'dim'): raise ValueError('base : scene, black ou dim')
+        self.full = bool(spec.get('full', False))
         lp = spec.get('loop', False)
         self.loops = math.inf if lp is True else max(int(lp or 1), 1)
         self.fade_in = float(spec.get('fade_in', 0)) / 1000; self.fade_out = float(spec.get('fade_out', 0)) / 1000
@@ -181,7 +182,8 @@ class Effect:
             acc += d
         d, layers = self.steps[-1]; return d, layers, d
 
-    def render(self, now, scene):
+    def render(self, now, scene, level):
+        """scene : couleurs deja a la bonne luminosite. level : luminosite de chaque LED, ignoree si l'effet est « full »."""
         t = now - self.t0
         loc = self.locate(t)
         if loc is None: return None
@@ -198,7 +200,7 @@ class Effect:
         else:
             # la base noire / assombrie ne touche que les appareils vises par l'effet
             out = scene * (1 - self.region * (1.0 if self.base == 'black' else 0.75))
-        for L in layers: out = L.apply(out, tl, d)
+        for L in layers: out = L.apply(out, tl, d, 1.0 if self.full else level)
         a = max(0.0, min(1.0, a))
         return scene + (out - scene) * a
 

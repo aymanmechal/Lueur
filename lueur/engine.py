@@ -105,7 +105,7 @@ class Hub:
         N = self.lay.n
         self.amb_state = np.zeros((N, 3), np.float32); self.amb_raw = np.zeros((N, 3), np.float32)
         self.out = np.zeros((N, 3), np.float32)
-        self.role = np.zeros(N, np.int8); self.gain = np.ones((N, 3), np.float32); self.speed = np.ones((N, 1), np.float32); self.dcolor = np.zeros((N, 3), np.float32)
+        self.role = np.zeros(N, np.int8); self.warm = np.ones((N, 3), np.float32); self.bright = np.ones((N, 1), np.float32); self.speed = np.ones((N, 1), np.float32); self.dcolor = np.zeros((N, 3), np.float32)
         self.dev_fps = []
         self.notif_ok = np.ones(N, bool); self.dark = np.zeros(N, bool); self.dark_t = 0.0
         for di, d in enumerate(self.bus.devs):
@@ -114,7 +114,8 @@ class Hub:
             self.notif_ok[o:o + n] = c['notifs_when_off']
             self.role[o:o + n] = ROLES.index(c['role']) if c['role'] in ROLES else 0
             self.speed[o:o + n] = SPEEDS.get(c['speed'], 1.0)
-            self.gain[o:o + n] = np.array(warmth_gain(c['warmth']), np.float32) * max(0, min(100, float(c['brightness'] or 0))) / 100
+            self.warm[o:o + n] = warmth_gain(c['warmth'])
+            self.bright[o:o + n] = max(0, min(100, float(c['brightness'] or 0))) / 100
             try: self.dcolor[o:o + n] = parse_color(c['color'])
             except ValueError: self.dcolor[o:o + n] = parse_color('ff6b45')
             fps = int(c['max_fps'] or default_fps(d.type, d.name))
@@ -198,14 +199,17 @@ class Hub:
             arr, exp, m = self.frame
             if now < exp and arr.shape[0] == N: scene = scene * (1 - m) + arr * m; busy = True
             else: self.frame = None
+        # luminosite appliquee ici, puis par chaque effet : un effet « full » s'en passe sans eclaircir l'ambiance dessous
+        level = self.bright * (self.cfg['brightness'] / 100.0)
+        scene = scene * level
         for ch, fx in sorted(self.effects.items(), key=lambda kv: kv[1].priority):
-            r = fx.render(now, scene)
+            r = fx.render(now, scene, level)
             if r is None: self.effects.pop(ch, None)
             else: scene = r; busy = True
         if busy: scene[dark & ~self.notif_ok] = 0
         if mode == 'manual' and not busy and not col.any():
             return False
-        out = scene * self.gain * (self.cfg['brightness'] / 100.0)
+        out = scene * self.warm
         self.out = out
         for di, d in enumerate(self.bus.devs):
             o = self.lay.offsets[di]

@@ -66,6 +66,7 @@ Code source : https://github.com/aymanmechal/Lueur (effets : `lueur/effects.py`,
 | `steps[].layers` | – | Calques superposés dans l'ordre. Raccourci : mettre directement `type`, `color`… dans l'étape = 1 seul calque. |
 | `vars` | `{}` | Variables par défaut. Toute valeur `"$nom"` est remplacée. On les change à l'appel : `/play?name=x&color=ff0000`. |
 | `base` | `scene` | Ce qu'il y a sous les calques : `scene` (l'ambiance en cours), `black` (noir), `dim` (ambiance assombrie). `black` et `dim` ne touchent que les appareils visés. |
+| `full` | false | `true` = l'effet est à 100 % de luminosité, quels que soient la luminosité générale et celle de chaque appareil. L'ambiance en dessous garde la sienne. Pour un moment fort (attaque, transformation), pas pour un effet permanent. |
 | `device` | `all` | Appareil(s) visé(s) par tout l'effet (voir plus bas). |
 | `priority` | 0 | Un effet ne remplace pas un effet **plus prioritaire** sur le même canal (sauf `force=1`). Les canaux se superposent par priorité croissante. Les notifications sont à -10 (respiration faible → fort de la couleur de l'appli, sur fond noir). |
 | `channel` | `main` | Canal par défaut de l'effet (remplacé par `channel` dans la requête). |
@@ -161,7 +162,7 @@ L'image reste affichée 500 ms après le dernier paquet, puis l'ambiance revient
 | `POST /theme` `{"name": "auto"}` | Thème de la fenêtre : `auto` (Windows), `aybar`, `light`, `dark`. |
 | `POST /settings` `{"power_off": true}` | Éteindre les LED à l'arrêt et à la mise en veille du PC (appareils cochés avec `off_with_pc`). |
 | `GET /color?hex=ff6a00` | Couleur fixe (passe en mode couleur, sauf avec `keep_mode=1`). |
-| `GET /brightness?v=0..100` | Luminosité générale (s'applique aussi aux effets). |
+| `GET /brightness?v=0..100` | Luminosité générale (s'applique aussi aux effets, sauf ceux avec `"full": true`). |
 | `GET /toggle` | Allumer / éteindre. |
 | `GET /flash?hex=ff0000&times=3&ms=150` | Flash rapide (faible → fort, sur fond noir). |
 | `GET /hold?hex=..&anim=solid\|pulse\|charge&ms=0` | Couleur tenue (ms=0 : jusqu'à `/clear`). |
@@ -379,4 +380,4 @@ s.sendto(b"L" + bytes([255, 0, 0] * 54), ("127.0.0.1", 6744))   # tout rouge
 - Vérifie qu'un effet passe : un `400` renvoie un message qui dit quoi corriger.
 - Durées courtes pour les réactions (150–800 ms), `fade_out` pour un retour doux.
 - Pas plus de ~60 frames UDP par seconde : au-delà, les LED ne suivent pas.
-- La luminosité choisie par l'utilisateur s'applique à tout : ne la change pas depuis le jeu.
+- Ne change pas la luminosité de l'utilisateur depuis le jeu : pour un moment fort, mets `"full": true` dans l'effet, tout revient seul ensuite.
