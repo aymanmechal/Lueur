@@ -3,13 +3,16 @@
 Lueur est un petit serveur local qui pilote **tous les appareils RGB vus par OpenRGB** : bandes LED autour de l'écran, souris, clavier, manette, RAM, ventilateurs…
 Tout passe par HTTP sur **`http://127.0.0.1:6743`** (et UDP `127.0.0.1:6744` pour le temps réel).
 Aucune dépendance à installer côté projet : un simple appel HTTP suffit.
+Code source : https://github.com/aymanmechal/Lueur (effets : `lueur/effects.py`, routes : `lueur/api.py`).
+
+**Tu fais un mod de jeu ?** Va directement à la partie 4 : effets prêts à copier (charge de ki, transformation, rayon) et classe Java compatible Java 8.
 
 ## Les appareils en 30 secondes
 
 - `GET /layout` donne la liste : pour chaque appareil, sa `key` (identifiant stable), son `type` (`ledstrip`, `mouse`, `keyboard`, `gamepad`, `dram`, `motherboard`, `gpu`, `cooler`, `case`…), son `alias` (nom choisi par l'utilisateur, ex. `exterieure`), son nombre de LED `n` et sa position sur le plan.
 - Pour viser un appareil dans un effet ou une frame : `"device": "souris"` (un type, en français ou en anglais), `"device": "exterieure"` (un alias), une `key`, ou une liste `["souris", "clavier"]`. Par défaut : `all`.
 - Types en français acceptés : `bande`, `souris`, `clavier`, `manette`, `casque`, `tapis`, `ram`, `carte-mere`, `carte-graphique`, `ventilateur`, `boitier` / `tour`, `lumiere`, `enceinte`.
-- Les **bandes autour d'un écran** ont un ordre : chez Ayman, LED 0 = en bas à gauche, puis gauche (14, bas → haut), haut (26, gauche → droite), droite (14, haut → bas). Deux bandes de 54 LED : `exterieure` et `interieure`.
+- Les **bandes autour d'un écran** ont un ordre : chez Ayman, LED 0 = en bas à gauche, puis gauche (14, bas → haut), haut (26, gauche → droite), droite (14, haut → bas). Deux bandes de 54 LED placées : `exterieure` et `interieure`. OpenRGB peut annoncer un `n` plus grand que le nombre de LED placées (somme de `place.segments`) : ne code jamais un nombre de LED en dur.
 - Les appareils sont placés sur un plan (vu de face, autour des écrans). Les axes des effets (`x`, `y`, `around`…) suivent ce plan : une vague `axis: "x"` traverse la souris, le clavier et les bandes de gauche à droite.
 - Couleurs : `"#ff6a00"`, `"ff6a00"`, `"f60"`, `[255,106,0]` ou un nom (`rouge`, `bleu`, `vert`, `jaune`, `orange`, `violet`, `rose`, `blanc`, `cyan`, `or`, `noir`, ou les noms anglais).
 
@@ -65,6 +68,7 @@ Aucune dépendance à installer côté projet : un simple appel HTTP suffit.
 | `base` | `scene` | Ce qu'il y a sous les calques : `scene` (l'ambiance en cours), `black` (noir), `dim` (ambiance assombrie). `black` et `dim` ne touchent que les appareils visés. |
 | `device` | `all` | Appareil(s) visé(s) par tout l'effet (voir plus bas). |
 | `priority` | 0 | Un effet ne remplace pas un effet **plus prioritaire** sur le même canal (sauf `force=1`). Les canaux se superposent par priorité croissante. Les notifications sont à -10 (respiration faible → fort de la couleur de l'appli, sur fond noir). |
+| `channel` | `main` | Canal par défaut de l'effet (remplacé par `channel` dans la requête). |
 | `loop` | false | `true` = en boucle, ou un nombre de répétitions. |
 | `fade_in` / `fade_out` | 0 | Fondu d'entrée et de sortie (ms). `fade_out` s'applique aussi sur `/stop`. |
 | `label`, `description` | – | Affichés dans l'app Lueur. |
@@ -111,7 +115,7 @@ Champs communs à tous les calques :
 | `GET /effects` | Liste des effets enregistrés. |
 | `GET /effects/get?name=NOM` | Contenu d'un effet. |
 | `POST /effects/save` (corps = effet avec `name`) | Vérifie puis enregistre. |
-| `GET /effects/delete?name=NOM` | Supprime. |
+| `POST /effects/delete` `{"name": "NOM"}` | Supprime. |
 
 **Canaux :** par défaut un effet joue sur le canal `main`, et un nouvel effet y remplace l'ancien. Pour superposer (par exemple une aura en continu et un flash quand on prend un coup), utilise des canaux différents : `/play?name=aura&channel=aura` puis `/play?name=coup&channel=hit`.
 
@@ -138,8 +142,8 @@ Affiche une image fixe pendant `ms` millisecondes (1000 par défaut), puis l'amb
 
 ### UDP `127.0.0.1:6744` (temps réel, 60 i/s et plus)
 Paquet = l'octet `L` (0x4C) suivi de RGB, au choix :
-- **54 × 3 octets** (taille d'une bande d'écran) → même image sur toutes les bandes d'écran ;
-- **108 × 3 octets** → bande extérieure puis bande intérieure ;
+- **LED placées sur la première bande d'écran × 3 octets** (somme de `place.segments` dans `/layout`, ici 54) → même image sur toutes les bandes d'écran ;
+- **le double** (ici 108 × 3 octets) → bande extérieure puis bande intérieure ;
 - **toutes les LED × 3 octets** (`leds` dans `/status`) → tout, dans l'ordre de `/layout` (`offset` de chaque appareil).
 
 L'image reste affichée 500 ms après le dernier paquet, puis l'ambiance revient. Les effets JSON passent par-dessus.
@@ -180,58 +184,176 @@ Les requêtes acceptent les paramètres en URL **ou** en corps JSON (POST).
 
 ---
 
-## 4. Exemples
+## 4. Mod de jeu (Minecraft et autres)
 
-### Java (mod Minecraft, Java 11+, sans bibliothèque)
+### Règles
+- **Côté client seulement.** `127.0.0.1` est le PC du joueur. Si l'événement naît sur le serveur, envoie un paquet au client, qui appelle Lueur. Ne charge pas cette classe sur un serveur dédié.
+- **Au changement d'état, pas à chaque tick.** Une requête quand la charge commence, une quand elle s'arrête.
+- **Mets les effets dans le mod** et envoie-les avec `POST /play` : rien à installer dans `effets/`, et ça marche chez tous les joueurs qui ont Lueur.
+- **Garde `device` à `all`** (ne le mets pas). Viser un appareil que le joueur n'a pas renvoie une erreur `400`.
+- **Arrête les effets sans fin** (`ms: 0`) quand l'action s'arrête, à la mort, à la déconnexion et à la fermeture du jeu. Sinon ils restent allumés.
+- **Ampoules WiZ** : 4 couleurs par seconde au plus, et jusqu'à 1,2 s de retard. Elles suivent une charge ou une aura, mais peuvent rater un flash court.
+- Prévois une option pour couper l'intégration, et une pour adoucir les flashs (joueurs photosensibles).
+
+### Qui fait quoi
+
+| Moment du jeu | Requête | Canal | Priorité |
+|---|---|---|---|
+| Le joueur commence à charger son ki | `play` ki-charge | `ki` | 5 |
+| Il arrête de charger | `stop` | `ki` | |
+| Il se transforme | `stop` `ki`, `play` transformation, puis `play` aura | `action`, `aura` | 10, 0 |
+| Il quitte sa forme | `stop` | `aura` | |
+| Il prépare un kamehameha (touche tenue) | `play` kamehameha-charge | `action` | 10 |
+| Il tire | `play` kamehameha-tir (remplace la charge) | `action` | 10 |
+| Il annule l'attaque | `stop` | `action` | |
+| Il prend un coup | `play` coup | `coup` | 20 |
+| Mort, déconnexion, fermeture | `stop` sur `ki`, `aura`, `action`, `coup` | | |
+
+Les canaux se superposent : l'aura continue sous l'attaque et réapparaît quand l'attaque est finie.
+
+### Les effets, prêts à copier
+Change la couleur sans toucher au fichier avec `vars` : `{"effect": {...}, "vars": {"color": "ffd000"}}`.
+Exemples : ki bleu `3aa0ff`, doré `ffd000`, rouge `ff2020`, violet `9b30ff`, vert `00ff40`.
+
+**ki-charge** : monte en 3 secondes, puis reste haut jusqu'au `stop`.
+```json
+{ "name": "ki-charge", "channel": "ki", "priority": 5, "base": "dim", "fade_in": 150, "fade_out": 400,
+  "vars": { "color": "3aa0ff" },
+  "steps": [ { "ms": 0, "layers": [
+    { "type": "charge", "color": "$color", "from": 0.1, "to": 0.85, "duration": 3000, "ease": "in", "flicker": 0.25 },
+    { "type": "wave", "color": "$color", "axis": "up", "speed": 1.4, "width": 0.25, "blend": "add", "opacity": 0.5 },
+    { "type": "sparkle", "color": "ffffff", "density": 0.08, "rate": 14, "blend": "add", "opacity": 0.5 } ] } ] }
+```
+
+**transformation** : montée, éclat, flammes de la couleur de la forme.
+```json
+{ "name": "transformation", "channel": "action", "priority": 10, "base": "black", "fade_out": 600,
+  "vars": { "color": "ffd000" },
+  "steps": [
+    { "ms": 1200, "type": "charge", "color": "$color", "from": 0.05, "to": 1, "ease": "in", "flicker": 0.35 },
+    { "ms": 180, "type": "solid", "color": "ffffff" },
+    { "ms": 1800, "layers": [
+      { "type": "fire", "colors": ["$color", "$color", "ffffff"], "speed": 1.6 },
+      { "type": "sparkle", "color": "ffffff", "density": 0.12, "blend": "add", "opacity": 0.6 } ] } ] }
+```
+
+**aura** : tourne en fond tant que la forme est active.
+```json
+{ "name": "aura", "channel": "aura", "priority": 0, "base": "dim", "fade_in": 500, "fade_out": 800,
+  "vars": { "color": "ffd000" },
+  "steps": [ { "ms": 0, "layers": [
+    { "type": "pulse", "color": "$color", "period": 1600, "min": 0.35, "opacity": 0.8 },
+    { "type": "sparkle", "color": "$color", "density": 0.06, "rate": 8, "blend": "add", "opacity": 0.6 } ] } ] }
+```
+
+**kamehameha-charge** : l'énergie se resserre, jusqu'au tir ou au `stop`.
+```json
+{ "name": "kamehameha-charge", "channel": "action", "priority": 10, "base": "black", "fade_in": 100, "fade_out": 300,
+  "vars": { "color": "3aa0ff" },
+  "steps": [ { "ms": 0, "layers": [
+    { "type": "charge", "color": "$color", "from": 0.05, "to": 0.7, "duration": 2500, "ease": "in", "flicker": 0.2 },
+    { "type": "wave", "color": "ffffff", "axis": "center", "reverse": true, "speed": 1.8, "width": 0.2, "blend": "add", "opacity": 0.45 } ] } ] }
+```
+
+**kamehameha-tir** : éclat, puis le rayon traverse les LED. Règle la durée du rayon avec `ms` dans `vars`.
+```json
+{ "name": "kamehameha-tir", "channel": "action", "priority": 10, "base": "black", "fade_out": 500,
+  "vars": { "color": "3aa0ff", "ms": 1800 },
+  "steps": [
+    { "ms": 150, "type": "solid", "color": "ffffff" },
+    { "ms": "$ms", "layers": [
+      { "type": "solid", "color": "$color", "opacity": 0.55 },
+      { "type": "wave", "color": "ffffff", "axis": "x", "speed": 3, "width": 0.3, "blend": "add", "opacity": 0.8 } ] },
+    { "ms": 600, "type": "fade", "color": "$color", "ease": "out" } ] }
+```
+
+**coup** : rouge bref par-dessus le reste.
+```json
+{ "name": "coup", "channel": "coup", "priority": 20, "base": "scene",
+  "vars": { "color": "ff1010" },
+  "steps": [ { "ms": 350, "type": "fade", "color": "$color", "from": 0.9, "to": 0, "ease": "out" } ] }
+```
+
+**jauge** : un niveau de 0 à 1 (ki, vie). Relance-la seulement quand la valeur change, 10 fois par seconde au plus.
+```json
+{ "name": "jauge", "channel": "ki", "priority": 5, "base": "black", "fade_out": 400,
+  "vars": { "color": "3aa0ff", "v": 0.5 },
+  "steps": [ { "ms": 0, "type": "fill", "color": "$color", "axis": "up", "from": "$v", "to": "$v" } ] }
+```
+
+### Java (Java 8 et plus, sans bibliothèque)
+
+Un seul fil envoie tout, dans l'ordre : un `stop` ne peut pas doubler le `play` qui le précède. Le jeu n'attend jamais, et rien ne plante si Lueur est fermé.
 
 ```java
-import java.net.URI;
-import java.net.http.*;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.InetAddress;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 public final class Lueur {
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(java.time.Duration.ofMillis(300)).build();
     private static final String BASE = "http://127.0.0.1:6743";
+    private static final ThreadPoolExecutor FIL = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<Runnable>(32), r -> {
+                Thread t = new Thread(r, "Lueur");
+                t.setDaemon(true);
+                return t;
+            }, new ThreadPoolExecutor.DiscardOldestPolicy());
 
-    /** Lance un effet enregistré, sans bloquer le jeu. Exemple : play("kamehameha", "color=3aa0ff") */
-    public static void play(String name, String params) {
-        String url = BASE + "/play?name=" + name + (params == null || params.isEmpty() ? "" : "&" + params);
-        HTTP.sendAsync(HttpRequest.newBuilder(URI.create(url)).GET().build(),
-                HttpResponse.BodyHandlers.discarding());   // si Lueur est fermé : erreur ignorée
+    private Lueur() { }
+
+    /** effet = le JSON d'un effet, couleur = "ffd000". */
+    public static void play(String effet, String couleur) {
+        envoyer("/play", "{\"effect\":" + effet + ",\"vars\":{\"color\":\"" + couleur + "\"}}");
     }
 
-    /** Lance un effet JSON généré à la volée. */
-    public static void playJson(String json) {
-        HTTP.sendAsync(HttpRequest.newBuilder(URI.create(BASE + "/play"))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json)).build(),
-                HttpResponse.BodyHandlers.discarding());
+    public static void stop(String canal) {
+        envoyer("/stop", "{\"channel\":\"" + canal + "\"}");
     }
 
-    public static void stop(String channel) {
-        HTTP.sendAsync(HttpRequest.newBuilder(URI.create(BASE + "/stop?channel=" + channel)).GET().build(),
-                HttpResponse.BodyHandlers.discarding());
+    /** Mort, déconnexion, sortie du monde. */
+    public static void stopTout() {
+        for (String c : new String[] {"ki", "aura", "action", "coup"}) stop(c);
     }
 
-    // --- Temps réel (ex : jauge de ki qui suit le jeu à chaque tick) ---
-    private static DatagramSocket udp;
-    /** rgb = 54*3 octets (les 2 bandes) ou 108*3 octets (extérieure puis intérieure). */
-    public static void frame(byte[] rgb) {
-        try {
-            if (udp == null) udp = new DatagramSocket();
-            byte[] p = new byte[rgb.length + 1];
-            p[0] = 'L';
-            System.arraycopy(rgb, 0, p, 1, rgb.length);
-            udp.send(new DatagramPacket(p, p.length, InetAddress.getLoopbackAddress(), 6744));
-        } catch (Exception ignored) { }
+    private static void envoyer(String route, String json) {
+        FIL.execute(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(BASE + route).openConnection();
+                c.setConnectTimeout(300);
+                c.setReadTimeout(1000);
+                c.setRequestMethod("POST");
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setDoOutput(true);
+                try (OutputStream o = c.getOutputStream()) { o.write(json.getBytes(StandardCharsets.UTF_8)); }
+                int code = c.getResponseCode();   // 409 : un effet plus prioritaire joue déjà, c'est normal
+                try (InputStream i = code < 400 ? c.getInputStream() : c.getErrorStream()) {
+                    if (code == 400 && i != null) {
+                        java.util.Scanner s = new java.util.Scanner(i, "UTF-8").useDelimiter("\\A");
+                        System.err.println("[Lueur] effet refusé : " + (s.hasNext() ? s.next() : ""));
+                    }
+                }
+            } catch (Exception ignored) {
+                // Lueur n'est pas lancé
+            }
+        });
     }
 }
 ```
 
-**Toujours** en asynchrone (`sendAsync`) : le jeu ne doit jamais attendre les LED, et rien ne doit planter si Lueur est fermé.
+Exemple : `Lueur.play(KI_CHARGE, "3aa0ff")` au début de la charge, `Lueur.stop("ki")` à la fin.
+Pour la fermeture du jeu, appelle `stopTout()` dans l'événement de fermeture du client, avant que le processus se termine.
+
+### Vérifier
+1. `GET /status` répond et `version` s'affiche : Lueur tourne.
+2. Envoie chaque effet une fois : `200` = joué, `400` = le message `error` dit quoi corriger.
+3. `playing` dans `/status` liste les effets en cours. Après `stopTout()`, elle doit être vide au bout d'une seconde (sauf notifications).
+
+## 5. Autres exemples
 
 ### Python
 

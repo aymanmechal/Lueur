@@ -397,6 +397,9 @@ class Hub:
             arr[:] = px.reshape(N, 3); m[:] = 1
         elif frames:
             n0 = L.devices[frames[0]]['n']
+            # OpenRGB annonce parfois plus de LED que la bande n'en a : on accepte aussi le nombre reparti sur le plan
+            used = sum(int(c) for _, c in (L.devices[frames[0]].get('place') or {}).get('segments') or [])
+            if used and px.size in (used * 3, used * 6): n0 = min(used, n0)
             if px.size == n0 * 3:
                 for f in frames:
                     o, n = L.offsets[f], L.devices[f]['n']; k = min(n, n0)
