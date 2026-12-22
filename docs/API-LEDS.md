@@ -380,4 +380,5 @@ s.sendto(b"L" + bytes([255, 0, 0] * 54), ("127.0.0.1", 6744))   # tout rouge
 - Vérifie qu'un effet passe : un `400` renvoie un message qui dit quoi corriger.
 - Durées courtes pour les réactions (150–800 ms), `fade_out` pour un retour doux.
 - Pas plus de ~60 frames UDP par seconde : au-delà, les LED ne suivent pas.
+- Les bandes Robobloq affichent 30 images/s et 34 zones de couleur par image (au-delà, les LED voisines sont fusionnées) : un mouvement clair à la fois, peu d'étincelles (`density` 0.07 au plus), pas d'ondes trop rapides.
 - Ne change pas la luminosité de l'utilisateur depuis le jeu : pour un moment fort, mets `"full": true` dans l'effet, tout revient seul ensuite.

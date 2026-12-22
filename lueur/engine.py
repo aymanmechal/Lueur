@@ -107,6 +107,7 @@ class Hub:
         self.out = np.zeros((N, 3), np.float32)
         self.role = np.zeros(N, np.int8); self.warm = np.ones((N, 3), np.float32); self.bright = np.ones((N, 1), np.float32); self.speed = np.ones((N, 1), np.float32); self.dcolor = np.zeros((N, 3), np.float32)
         self.dev_fps = []
+        self.tails = []          # LED annoncees par OpenRGB mais absentes de la bande (apres la derniere placee)
         self.notif_ok = np.ones(N, bool); self.dark = np.zeros(N, bool); self.dark_t = 0.0
         for di, d in enumerate(self.bus.devs):
             c = self.cfg.device(d.key)
@@ -120,6 +121,8 @@ class Hub:
             except ValueError: self.dcolor[o:o + n] = parse_color('ff6b45')
             fps = int(c['max_fps'] or default_fps(d.type, d.name))
             self.dev_fps.append(min(fps, 4) if d.vendor == 'WiZ' else fps)    # au-dela, l'ampoule prend du retard
+            used = int(self.lay.placed[o:o + n].sum())
+            if (c['place'] or {}).get('kind') == 'frame' and 0 < used < n: self.tails.append((o + used, o + n))
         # groupes d'echantillonnage par ecran (seulement les LED qui suivent l'ecran)
         L = self.lay; sync = self.role == 0
         self.groups = {}
@@ -210,6 +213,9 @@ class Hub:
         if mode == 'manual' and not busy and not col.any():
             return False
         out = scene * self.warm
+        # les bandes Robobloq n'affichent que 34 plages de couleur par image : les LED absentes copient la derniere
+        # vraie LED, sinon elles prennent ces plages et les vraies LED se retrouvent fusionnees en gros blocs
+        for a, b in self.tails: out[a:b] = out[a - 1]
         self.out = out
         for di, d in enumerate(self.bus.devs):
             o = self.lay.offsets[di]
