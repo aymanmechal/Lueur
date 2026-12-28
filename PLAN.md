@@ -22,7 +22,7 @@ Une appli qui ne pese rien pendant un jeu, un ambilight plus juste, et un projet
 | Interface refaite, un fichier par page | captures de 420 a 1920 px, clair et sombre | fait |
 | Menage : Python retire, scripts, CI, docs, AGENTS.md | `scripts/verifier.ps1` | fait |
 | Installation sur le PC | voir `CURRENT.md` | voir `CURRENT.md` |
-| Publication sur GitHub | accord d'Ayman | en attente |
+| Publication sur GitHub | version 2.0.0 dans Releases, empreinte verifiee | fait |
 
 ## Laisse de cote
 

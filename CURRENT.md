@@ -2,10 +2,10 @@
 
 Mis a jour le 28/12/2026. Moins de 80 lignes : retire ce qui est termine.
 
-Lueur 2.0.0 (Rust) est construit et installe sur le PC d'Ayman. Rien n'est pousse sur GitHub : la derniere version publiee
-est la 1.4.1.
+Lueur 2.0.0 (Rust) est publie sur GitHub (28/12/2026) et installe sur le PC d'Ayman. La capture du vrai ecran marche
+(test `duplication`, ecran allume).
 
-**Prochaine action** : Ayman regarde l'ambilight et l'ampoule en vrai, puis dit s'il veut publier.
+**Prochaine action** : Ayman regarde l'ambilight et l'ampoule en vrai. Corriger dans une 2.0.1 si besoin.
 
 ## A verifier par Ayman (la refonte a ete faite ecran eteint, LED eteintes)
 
@@ -13,11 +13,6 @@ est la 1.4.1.
 - [ ] L'ampoule en blanc : Couleur, premier carre. Elle doit etre plus forte, sans violet. « Teinte du blanc » la rechauffe.
 - [ ] Une couleur pale sur l'ampoule (rose clair, bleu clair) : le dosage du blanc ajoute se regle dans `devices/wiz.rs`.
 - [ ] Avec deux ecrans : le choix de l'ecran source.
-
-## Pour publier (avec son accord)
-
-`git push origin HEAD:main`, attendre la verification verte, puis `git tag v2.0.0` et `git push --tags`.
-`release.yml` et `verification.yml` sont nouveaux : jamais lances sur GitHub.
 
 ## Revenir a la 1.5.1
 
