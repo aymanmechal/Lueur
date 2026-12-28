@@ -175,7 +175,8 @@ async function drawShot() {
 function drawGlow(colors, linear) {
   const c = $('#glow'), ctx = c.getContext('2d'), W = c.clientWidth, H = c.clientHeight;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#17110E';
+  ctx.fillRect(0, 0, W, H);
   const strip = strips()[0], screen = strip && desk.screens.find((s) => s.name === strip.place.screen);
   if (!screen) return;
   const el = $('#screen'), x0 = el.offsetLeft, y0 = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight, R = w * .2;
