@@ -14,14 +14,13 @@ Editeur : NON FOURNI (projet personnel d'Ayman, pas de societe).
 | Composant | Version | Licence | Source |
 |---|---|---|---|
 | OpenRGB (programme separe, lance par Lueur) | 1.1 (8e16de2) | GPL-2.0-or-later | https://gitlab.com/CalcProgrammer1/OpenRGB |
-| openrgb-python | 0.3.8 | GPL-3.0 | https://github.com/jath03/openrgb-python |
-| dxcam | 0.3.0 | MIT | https://github.com/ra1nty/DXcam |
-| NumPy | 2.5.5 | BSD-3-Clause | https://numpy.org |
-| pywebview | 6.2.1 | BSD-3-Clause | https://github.com/r0x0r/pywebview |
-| pystray | 0.19.5 | LGPL-3.0 | https://github.com/moses-palmer/pystray |
-| Pillow | 13.0.0 | MIT-CMU (HPND) | https://python-pillow.org |
-| Python (environnement d'execution, PyInstaller) | 3.14 | PSF-2.0 | https://www.python.org |
-| PyInstaller (chargeur) | 6.22.3 | GPL-2.0 avec exception bootloader | https://pyinstaller.org |
+| WebView2Loader.dll (Microsoft Edge WebView2 SDK) | 1.0 | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
+| windows, windows-core (windows-rs) | 0.62 | MIT ou Apache-2.0 | https://github.com/microsoft/windows-rs |
+| webview2-com | 0.39 | MIT | https://github.com/wravery/webview2-rs |
+| serde, serde_json | 1 | MIT ou Apache-2.0 | https://serde.rs |
+| tiny_http | 0.12 | MIT ou Apache-2.0 | https://github.com/tiny-http/tiny-http |
+| sha2 (RustCrypto) | 0.10 | MIT ou Apache-2.0 | https://github.com/RustCrypto/hashes |
+| Bibliotheque standard de Rust | 1.101 | MIT ou Apache-2.0 | https://www.rust-lang.org |
 | Bricolage Grotesque | - | OFL-1.1 | https://github.com/ateliertriay/bricolage |
 | Instrument Sans | - | OFL-1.1 | https://github.com/Instrument/instrument-sans |
 | Phosphor Icons | - | MIT | https://phosphoricons.com |

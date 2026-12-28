@@ -3,7 +3,7 @@
 Lueur est un petit serveur local qui pilote **tous les appareils RGB vus par OpenRGB** : bandes LED autour de l'écran, souris, clavier, manette, RAM, ventilateurs…
 Tout passe par HTTP sur **`http://127.0.0.1:6743`** (et UDP `127.0.0.1:6744` pour le temps réel).
 Aucune dépendance à installer côté projet : un simple appel HTTP suffit.
-Code source : https://github.com/aymanmechal/Lueur (effets : `lueur/effects.py`, routes : `lueur/api.py`).
+Code source : https://github.com/aymanmechal/Lueur (effets : `src/effects.rs`, routes : `src/api.rs`).
 
 **Tu fais un mod de jeu ?** Va directement à la partie 4 : effets prêts à copier (charge de ki, transformation, rayon) et classe Java compatible Java 8.
 
@@ -158,6 +158,9 @@ L'image reste affichée 500 ms après le dernier paquet, puis l'ambiance revient
 | `GET /profile?name=leger\|equilibre\|cine` | Profil de l'ambiance écran. |
 | `GET /auto?on=1\|0` | Passage auto en Ciné quand une vidéo est en plein écran. |
 | `GET /source?name=pc\|tiktok` | Lecture de l'écran : tout l'écran (`pc`) ou seulement le cadre de la vidéo (`tiktok`). |
+| `GET /screen?id=auto\|ID` | Écran source : `auto` (chaque appareil lit l'écran où il est posé) ou l'`id` d'un écran de `/layout` (tous les appareils lisent celui-là). S'il est débranché, `screen_missing` vaut `true` dans `/status` et Lueur revient à `auto` en attendant. |
+| `GET /set?profile=NOM&saturation=1.9&smoothing=0.38&gamma=2.1&depth=0.13&fps=30` | Règle un profil. `black_threshold` (0 à 80) vaut pour tous les profils. `GET /reset_profile?name=NOM` remet les réglages d'origine. |
+| `POST /capture/image` `{"since": 12}` | Dernière image lue à l'écran, réduite, en octets : largeur et hauteur (2 octets chacune, petit-boutiste), numéro (4 octets), puis rouge, vert, bleu de chaque pixel. `204` si `since` est déjà ce numéro. |
 | `POST /tiktok/zone` `{"zone": [g, h, d, b]}` | Cadre de la vidéo en fractions de l'écran (0 à 1). `POST /tiktok/detect` le trouve tout seul. |
 | `POST /theme` `{"name": "auto"}` | Thème de la fenêtre : `auto` (Windows), `aybar`, `light`, `dark`. |
 | `POST /settings` `{"power_off": true}` | Éteindre les LED à l'arrêt et à la mise en veille du PC (appareils cochés avec `off_with_pc`). |
@@ -172,8 +175,9 @@ L'image reste affichée 500 ms après le dernier paquet, puis l'ambiance revient
 | `GET /device/identify?key=...` | Fait respirer un appareil en corail pour le reconnaître. `&white=1` : blanc fixe 4 s (pour comparer les blancs). |
 | `GET /devices/rescan` | Cherche les appareils branchés depuis. |
 | `GET /notif/from?app=..&label=..&color=..` | Pour une app qui montre des notifications pour d'autres (AyBar) : la notification Windows qu'elle montre maintenant vient de `app`. Elle respire avec la règle de `app`, sinon avec `color` et le rythme de la règle de l'app qui l'a montrée. `app` et `label` apparaissent dans « Ajouter une appli ». |
+| `POST /devices/all` `{"on": true}` | Allume ou éteint tous les appareils. |
 | `POST /device/forget` | `{"key": "..."}` : oublie un appareil absent (ses réglages sont effacés). |
-| `POST /device/set` | `{"key": "...", "role": "sync\|color\|effects\|off", "alias": "...", "color": "...", "brightness": 0-100, "place": {...}, "off_with_pc": true, "on": true, "hours": {"from": "20:00", "to": "07:00"}, "notifs_when_off": true, "warmth": 0, "speed": "normal"}`. `warmth` : teinte du blanc, de -100 (plus froid) à 100 (plus chaud). `speed` : réactivité à l'écran, `doux`, `normal` ou `vif`. `on` : interrupteur. `hours` (ou `null`) : allumé seulement à ces heures. `notifs_when_off` : éteint, il s'allume quand même pour les notifications et les effets. `/layout` donne aussi `dark_now`. |
+| `POST /device/set` | `{"key": "...", "role": "sync\|color\|effects\|off", "alias": "...", "color": "...", "brightness": 0-100, "place": {...}, "off_with_pc": true, "on": true, "hours": {"from": "20:00", "to": "07:00"}, "notifs_when_off": true, "warmth": 0, "speed": "normal"}`. `warmth` : teinte du blanc, de -100 (plus froid) à 100 (plus chaud) ; les couleurs vives ne changent pas. Sur une ampoule WiZ : de 6500 K (0) à 2700 K (100). `speed` : réactivité à l'écran, `doux`, `normal` ou `vif`. `on` : interrupteur. `hours` (ou `null`) : allumé seulement à ces heures. `notifs_when_off` : éteint, il s'allume quand même pour les notifications et les effets. `/layout` donne aussi `dark_now`. |
 | `POST /wiz/find` | Cherche les ampoules WiZ du réseau local : `{"bulbs": [{"mac", "ip", "added"}]}`. |
 | `POST /wiz/add` | `{"mac": "...", "ip": "..."}` (après une recherche) ou `{"ip": "192.168.1.20"}` seul. Renvoie `locked: true` si l'ampoule refuse les commandes (« Autoriser tous les contrôles » dans l'appli WiZ). |
 | `POST /wiz/remove` | `{"key": "light\|WiZ\|<mac>"}` |
@@ -193,7 +197,7 @@ Les requêtes acceptent les paramètres en URL **ou** en corps JSON (POST).
 - **Mets les effets dans le mod** et envoie-les avec `POST /play` : rien à installer dans `effets/`, et ça marche chez tous les joueurs qui ont Lueur.
 - **Garde `device` à `all`** (ne le mets pas). Viser un appareil que le joueur n'a pas renvoie une erreur `400`.
 - **Arrête les effets sans fin** (`ms: 0`) quand l'action s'arrête, à la mort, à la déconnexion et à la fermeture du jeu. Sinon ils restent allumés.
-- **Ampoules WiZ** : 4 couleurs par seconde au plus, et jusqu'à 1,2 s de retard. Elles suivent une charge ou une aura, mais peuvent rater un flash court.
+- **Ampoules WiZ** : un blanc (`ffffff`, `ffd9a8`) allume leurs LED blanches, bien plus fortes que les couleurs. 4 couleurs par seconde au plus, et jusqu'à 1,2 s de retard. Elles suivent une charge ou une aura, mais peuvent rater un flash court.
 - Prévois une option pour couper l'intégration, et une pour adoucir les flashs (joueurs photosensibles).
 
 ### Qui fait quoi

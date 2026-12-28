@@ -1,50 +1,62 @@
 # Architecture de Lueur
 
-Deux processus au plus, tous deux `Lueur.exe` :
+Un seul programme, `Lueur.exe` (Rust), dans deux roles :
 
-- **Moteur** (`Lueur.exe --background`) : lance au demarrage de Windows (cle `HKCU\...\Run`).
-  Capture l'ecran, calcule les couleurs, parle a OpenRGB, sert l'API locale, affiche l'icone pres de l'horloge.
-- **Fenetre** (`Lueur.exe`, ou `--window <onglet>`) : une WebView2 (pywebview) qui affiche `ui/index.html`
-  servi par le moteur. Elle ne fait rien d'autre que des appels HTTP au moteur. Fermee, elle ne coute rien.
+- **Moteur** (`Lueur.exe --background`) : lance au demarrage de Windows (cle `HKCU\...\Run`). Il lit l'ecran, calcule
+  les couleurs, parle aux appareils, sert l'API locale et affiche l'icone pres de l'horloge.
+- **Fenetre** (`Lueur.exe`, ou `--window <onglet>`) : une WebView2 qui affiche l'interface servie par le moteur, par de
+  simples requetes HTTP. Fermee, elle ne coute rien. Reduite, elle s'arrete.
 
-OpenRGB (livre dans `openrgb\`) tourne a cote en serveur sans interface (`--server --server-port 6742`).
+OpenRGB (livre dans `openrgb\`) tourne a cote, en serveur sans interface (`--server --server-port 6742`).
 
-## Modules (`lueur/`)
+## Fichiers
 
-| Fichier | Role |
+| `src/` | Role |
 |---|---|
-| `__init__.py` | `VERSION`, depot GitHub, ports (API 6743, UDP 6744, OpenRGB 6742) |
-| `main.py` | Point d'entree : `--background`, `--window`, `--quit` |
-| `paths.py` | Ressources (dans l'exe ou le depot), donnees `%APPDATA%\Lueur`, journal tournant |
-| `config.py` | Valeurs par defaut, profils `leger` / `equilibre` / `cine`, reglages par appareil, sauvegarde |
-| `engine.py` | `Hub` : boucle principale, roles des appareils, veilleurs (video plein ecran, notifications, ecrans) |
-| `capture.py` | Capture DXGI (dxcam) par ecran, echantillonnage des bords par sommes cumulees |
-| `layout.py` | Plan du bureau : ecrans, placement `frame` (autour d'un ecran) ou `spot` (pose), axes des effets |
-| `effects.py` | Effets JSON : 12 types de calques, cible par appareil, fichiers dans `%APPDATA%\Lueur\effets` |
-| `devices.py` | `Bus` / `Dev` : lancement et connexion OpenRGB, envoi des couleurs, limite d'images/s par appareil |
-| `power.py` | Fenetre invisible qui recoit l'arret et la veille de Windows : le moteur eteint les LED, puis les rallume au reveil |
-| `api.py` | Serveur HTTP local + ecoute UDP (images brutes). Controle d'origine, routes sensibles en POST |
-| `updater.py` | GitHub Releases : verification, telechargement, controle SHA-256, installation `/VERYSILENT /UPDATE` |
-| `system.py` | Demarrage auto, relance de soi-meme, activation des composants du PC (PawnIO + tache admin) |
-| `tray.py`, `window.py` | Icone de notification (pystray) et fenetre (pywebview) |
+| `main.rs` | Point d'entree, lancement des fils |
+| `engine.rs` | Boucle principale, etat partage (`State`), melange ambiance + effets + images recues |
+| `capture.rs` | Duplication d'ecran DXGI, reduction par la carte graphique (mipmaps en lumiere) |
+| `ambilight.rs` | De l'image reduite a la couleur de chaque LED : zones, bandes noires, lissage. Calcul pur |
+| `layout.rs` | Plan du bureau : place de chaque LED, bord d'ecran qu'elle lit, axes et zones des effets. Calcul pur |
+| `effects.rs` | Effets JSON : 12 types de calques, fichiers dans `%APPDATA%\Lueur\effets` |
+| `color.rs` | Lecture des couleurs, lumiere, blanc, saturation |
+| `devices/` | `mod.rs` : les appareils vus par le moteur ; `openrgb.rs` : protocole reseau et lancement ; `wiz.rs` : ampoules |
+| `api.rs` | Routes HTTP, UDP, controle d'origine |
+| `notifications.rs` | Notifications Windows (base lue par `winsqlite3.dll`), relais d'AyBar |
+| `config.rs`, `paths.rs`, `log.rs` | Reglages, dossiers et fichiers embarques, journal |
+| `screens.rs`, `system.rs` | Ecrans branches ; registre, theme, processus, composants du PC |
+| `shell.rs`, `window.rs` | Icone, arret et veille du PC ; fenetre WebView2 |
+| `updater.rs` | GitHub Releases : verification, telechargement, SHA-256, installation |
 
-## Flux d'une image
+`ui/` : `index.html`, `app.css`, et un module par page dans `js/` (`base.js` est partage). Tout est embarque dans l'exe.
 
-`engine.Hub.run` (fil `engine`) : pour chaque appareil selon son role
-(`sync` = ambilight, `color` = couleur fixe, `effects` = effets seulement, `off`) :
-capture -> echantillons des zones du plan -> lissage / saturation / gamma -> luminosite -> effets par-dessus
-(priorites, canaux ; a la luminosite de l'utilisateur, ou a 100 % avec `full`) -> `Dev.send` (limite fps). OpenRGB n'est pas thread-safe : toute action
-venant de l'API passe par `Hub.pending`, executee dans le fil du moteur.
+## Un tour du moteur (`Engine::turn`)
+
+1. Connexion a OpenRGB et demandes en attente (`State::commands`).
+2. **Ecran** : Windows signale une nouvelle image ; la carte graphique la reduit a environ 240 x 135 ; `ambilight::read`
+   donne la lumiere voulue par LED ; `ambilight::follow` en rapproche la lumiere affichee.
+3. **Couleurs** (`State::compose`) : ambiance ou couleur fixe, puis image recue, luminosite, effets par priorite.
+4. **Envoi** a chaque appareil, a son rythme, seulement si quelque chose a change.
+5. **Attente** : si rien ne bouge, le moteur dort jusqu'a la prochaine image de Windows ou jusqu'au prochain reglage.
+
+Le verrou sur `State` n'est jamais tenu pendant une capture ou un envoi. Seul le fil du moteur parle aux appareils :
+le reste du programme passe par `State::commands`. Apres un changement de `State`, appelle `Hub::changed`.
+
+## Unites
+
+- Une couleur envoyee va de 0 a 255 et vaut de la **lumiere** : une LED a 128 eclaire deux fois moins qu'a 255.
+- L'ambilight calcule en lumiere de 0 a 1. L'ecran, lui, est en sRGB : `color::srgb_to_light` fait le passage.
+- Positions en pixels du bureau Windows (ecran principal en 0,0).
 
 ## Donnees
 
-`%APPDATA%\Lueur\` : `config.json`, `effets\*.json`, `lueur.log` (512 Ko, 1 sauvegarde),
-`pc-components.log`. Un effet livre n'est copie qu'une fois (`.effets-installes`) : supprime, il ne revient pas.
+`%APPDATA%\Lueur\` : `config.json`, `effets\*.json`, `lueur.log` (512 Ko, 1 sauvegarde), `pc-components.log`, `webview\`.
+Un effet livre n'est copie qu'une fois (`.effets-installes`) : supprime, il ne revient pas.
+Le champ `schema` de `config.json` dit sa version ; `config::from_value` reprend les anciennes.
 
 ## Construction et publication
 
-- `scripts/build.ps1` : PyInstaller (`lueur.spec`, mode dossier) -> OpenRGB 1.1 (empreinte verifiee) ->
-  Inno Setup (`installer/lueur.iss`) -> `dist/Lueur-Setup-x.y.z.exe` + `SHA256SUMS.txt`.
-- Publication : changer `VERSION`, ecrire `docs/changelog/x.y.z.md`, pousser le tag `vx.y.z`.
-  `.github/workflows/release.yml` construit et publie (installateur, SHA256SUMS, SBOM CycloneDX).
-- Site : `site/` publie sur GitHub Pages par `.github/workflows/site.yml`.
+- `scripts/outils.ps1` : Rust « gnu » et w64devkit (assembleur, windres), sans Visual Studio.
+- `scripts/build.ps1` : `cargo build` -> OpenRGB 1.1 (empreinte verifiee) -> Inno Setup -> `dist/Lueur-Setup-x.y.z.exe`.
+- `.github/workflows/release.yml` : un tag `vx.y.z` construit et publie. `verification.yml` : tests sur `main`.
+- Site : `site/`, publie sur GitHub Pages par `.github/workflows/site.yml`.

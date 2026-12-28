@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Publication d'une version : pousser un tag vX.Y.Z (meme numero que lueur/__init__.py).
-# GitHub construit l'installeur, calcule SHA256SUMS et le SBOM, et publie dans Releases.
-# Les Lueur installes le voient (toutes les 6 h ou bouton Verifier) et se mettent a jour tout seuls.
+# Publication d'une version : pousser un tag vX.Y.Z (meme numero que Cargo.toml).
+# GitHub verifie, construit l'installateur, calcule SHA256SUMS et le SBOM, et publie dans Releases.
+# Les Lueur installes le voient (toutes les 6 h ou bouton Chercher) et proposent de se mettre a jour.
 name: Publication
 
 on:
@@ -17,30 +17,33 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.14'
-          cache: pip
-      - run: python -m pip install -r requirements.txt cyclonedx-bom
       - name: Le tag correspond a la version
         shell: pwsh
         run: |
-          $v = (Select-String -Path lueur\__init__.py -Pattern 'VERSION\s*=\s*["'']([^"'']+)').Matches[0].Groups[1].Value
+          $v = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)').Matches[0].Groups[1].Value
           if ("v$v" -ne "${{ github.ref_name }}") { Write-Host "tag ${{ github.ref_name }} != version $v"; exit 1 }
-      - name: Inno Setup
+          if (-not (Test-Path "docs/changelog/$v.md")) { Write-Host "manque docs/changelog/$v.md"; exit 1 }
+      - name: Rust et Inno Setup
         shell: pwsh
-        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --component clippy
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Verification
+        shell: pwsh
+        run: ./scripts/verifier.ps1
       - name: Construction
         shell: pwsh
         run: ./scripts/build.ps1
       - name: SBOM
-        run: cyclonedx-py environment --of JSON -o dist/lueur-sbom.cdx.json
+        shell: pwsh
+        run: |
+          cargo install cargo-cyclonedx --locked
+          cargo cyclonedx --format json --override-filename lueur-sbom.cdx
+          Move-Item lueur-sbom.cdx.json dist/
       - name: Publication dans Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
           $v = "${{ github.ref_name }}".TrimStart('v')
-          $notes = "docs/changelog/$v.md"
-          if (-not (Test-Path $notes)) { Write-Host "manque $notes"; exit 1 }
-          gh release create "v$v" --title "Lueur $v" --notes-file $notes --latest "dist/Lueur-Setup-$v.exe" dist/SHA256SUMS.txt dist/lueur-sbom.cdx.json
+          gh release create "v$v" --title "Lueur $v" --notes-file "docs/changelog/$v.md" --latest "dist/Lueur-Setup-$v.exe" dist/SHA256SUMS.txt dist/lueur-sbom.cdx.json

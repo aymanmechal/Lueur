@@ -11,10 +11,11 @@ Fait par Ayman.
 
 ## Ce que tu as
 
-- **Trois ambiances.** *Leger* (couleur douce, presque rien en processeur), *Equilibre*, et *Cine* qui
-  lit l'image a fond pour les films et les series. Lueur passe en Cine tout seul quand une video est en plein ecran.
+- **Trois profils.** *Leger* (doux et discret), *Equilibre*, et *Cine* (vif et immediat) pour les films et les series. Lueur passe en Cine tout seul quand une video est en plein ecran.
 - **Le plan de ton bureau.** Glisse tes ecrans, ta tour, ton clavier, ta souris : l'ambilight prend la couleur
   du bord d'ecran le plus proche de chaque appareil.
+- **L'ecran que tu veux.** Chaque appareil suit l'ecran ou il est pose, ou tous suivent celui que tu choisis.
+- **Ampoules WiZ.** Pilotees par ton reseau, avec leurs vraies LED blanches pour les blancs.
 - **Un role par appareil.** Ambilight, couleur fixe, effets seulement, ou eteint. Luminosite et nom pour chacun.
 - **Notifications.** Discord, WhatsApp ou l'appli de ton choix : une respiration douce dans sa couleur, sans flash blanc.
 - **Effets en JSON.** Un fichier simple dans `%APPDATA%\Lueur\effets`, lance par un clic ou par une requete locale.
@@ -34,11 +35,14 @@ Verifier l'installateur : `Get-FileHash Lueur-Setup-x.y.z.exe` doit donner la me
 
 ## Ce que ca consomme
 
-| Ambiance | Processeur (Ryzen 5 5600X) | Mesure |
+| Profil | Lecture de l'ecran et calcul | Images par seconde |
 |---|---|---|
-| Leger | ~0,8 % | 2 bandes de 54 LED, ecran 1080p |
-| Equilibre | ~1,0 % | idem |
-| Cine | ~2,8 % | idem, video plein ecran |
+| Leger | ~0,08 % du processeur | 20 |
+| Equilibre | ~0,09 % | 30 |
+| Cine | ~0,13 % | 60 |
+
+Mesure au banc d'essai (`cargo test --release -- --ignored --nocapture cout`) sur un Ryzen 5 5600X et une RX 590, image
+1080p, 2 bandes de 54 LED. L'envoi aux appareils s'y ajoute (~0,04 %). Le moteur occupe environ 30 Mo de memoire.
 
 Les appareils sans fil sont limites a 20 images par seconde pour ne pas vider leur batterie.
 
@@ -57,13 +61,13 @@ est dans [docs/API-LEDS.md](docs/API-LEDS.md) et dans l'onglet **Pour ton IA** d
 Invoke-RestMethod -Method Post http://127.0.0.1:6743/play -Body '{"name":"vague"}'
 ```
 
-## Lancer depuis le code
+## Construire depuis le code
+
+Il faut [Rust](https://rustup.rs) et Inno Setup 6. Le script telecharge le reste.
 
 ```powershell
-pip install -r requirements.txt
-pythonw lueur_main.pyw            # fenetre
-pythonw lueur_main.pyw --background   # moteur + icone pres de l'horloge
-powershell -File scripts/build.ps1    # installateur dans dist/
+powershell -ExecutionPolicy Bypass -File scripts/build.ps1      # exe et installateur dans dist/
+powershell -ExecutionPolicy Bypass -File scripts/verifier.ps1   # tests
 ```
 
 ## Licence

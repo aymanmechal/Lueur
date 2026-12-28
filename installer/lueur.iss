@@ -43,7 +43,7 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 Name: "desktop"; Description: "Mettre un raccourci sur le Bureau"; Flags: unchecked
 
 [InstallDelete]
-; l'ancienne version est remplacee entierement (pas de fichiers orphelins)
+; fichiers des versions 1.x (Python) et ancien OpenRGB : rien ne doit rester
 Type: filesandordirs; Name: "{app}\_internal"
 Type: filesandordirs; Name: "{app}\openrgb"
 
